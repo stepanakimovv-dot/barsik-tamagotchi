@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Котики 🐱</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #ffeef8, #e0f7fa);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    color: #4a3a3a;
+  }
+  h1 { margin-bottom: 30px; color: #d65a7a; font-size: 2.5rem; }
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 30px;
+    width: 100%;
+    max-width: 1100px;
+  }
+  .cat-card {
+    background: white;
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.07);
+    text-align: center;
+    transition: transform 0.25s, box-shadow 0.25s;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .cat-card:hover { transform: translateY(-10px); box-shadow: 0 18px 48px rgba(0,0,0,0.12); border-color: #ffb6c1; }
+  .cat-card svg { width: 170px; height: 170px; margin-bottom: 14px; transition: transform 0.3s; }
+  .cat-card:hover svg { transform: scale(1.05) rotate(-2deg); }
+  .cat-card h3 { margin-bottom: 8px; font-size: 1.35rem; color: #d65a7a; }
+  .cat-card p { font-size: 0.95rem; color: #8a7a7a; }
+  .meow { margin-top: 30px; font-size: 1.8rem; min-height: 1.8rem; animation: none; }
+  .meow.show { animation: bounce 0.4s ease-in-out alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+  .controls { margin-top: 40px; padding: 20px; background: rgba(255,255,255,0.6); border-radius: 20px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; }
+  .controls button { padding: 10px 20px; border: none; border-radius: 12px; background: #d65a7a; color: white; font-size: 1rem; cursor: pointer; transition: background 0.2s; }
+  .controls button:hover { background: #c44a69; }
+  .controls button.active { background: #6a9fb5; }
+</style>
+</head>
+<body>
+
+<h1>Милашки-котики 🐾</h1>
+
+<div class="gallery">
+  <div class="cat-card" onclick="sayMeow(this)">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="100" cy="130" rx="48" ry="52" fill="#f8d7da" />
+      <circle cx="100" cy="76" r="36" fill="#f8d7da" />
+      <path d="M70 58 Q65 32 85 52 Q95 46 105 58" fill="none" stroke="#f8d7da" stroke-width="9" stroke-linecap="round" />
+      <path d="M130 58 Q135 32 115 52 Q105 46 95 58" fill="none" stroke="#f8d7da" stroke-width="9" stroke-linecap="round" />
+      <circle cx="88" cy="73" r="4" fill="#333" />
+      <circle cx="112" cy="73" r="4" fill="#333" />
+      <circle cx="89" cy="72" r="1.5" fill="white" />
+      <circle cx="113" cy="72" r="1.5" fill="white" />
+      <circle cx="100" cy="81" r="4.5" fill="#d65a7a" />
+      <line x1="72" y1="84" x2="58" y2="84" stroke="#999" stroke-width="2" />
+      <line x1="128" y1="84" x2="142" y2="84" stroke="#999" stroke-width="2" />
+      <path d="M142 128 Q162 128 168 110 Q162 92 150 98" fill="none" stroke="#f8d7da" stroke-width="9" stroke-linecap="round" />
+    </svg>
+    <h3>Барсик</h3>
+    <p>Сидит и ждёт лакомство</p>
+  </div>
+
+  <div class="cat-card" onclick="sayMeow(this)">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <style>
+        .luna-eye {
+          animation: blink 4s infinite;
+        }
+        @keyframes blink {
+          0%, 92%, 98%, 100% { transform: scaleY(1); transform-origin: center; }
+          94%, 96% { transform: scaleY(0.05); transform-origin: center; }
+        }
+      </style>
+      <ellipse cx="100" cy="122" rx="62" ry="34" fill="#ffe066" />
+      <circle cx="118" cy="92" r="30" fill="#ffe066" />
+      <path d="M94 76 Q90 58 108 62 Q118 54 126 76" fill="none" stroke="#ffe066" stroke-width="8" stroke-linecap="round" />
+      <path d="M142 76 Q146 58 128 62 Q118 54 110 76" fill="none" stroke="#ffe066" stroke-width="8" stroke-linecap="round" />
+      <circle class="luna-eye" cx="108" cy="90" r="3" fill="#333" />
+      <circle class="luna-eye" cx="128" cy="90" r="3" fill="#333" />
+      <circle cx="118" cy="96" r="3" fill="#d65a7a" />
+      <line x1="94" y1="98" x2="84" y2="98" stroke="#999" stroke-width="2" />
+      <line x1="142" y1="98" x2="152" y2="98" stroke="#999" stroke-width="2" />
+      <ellipse cx="80" cy="140" rx="12" ry="6" fill="#ffe066" />
+      <ellipse cx="120" cy="140" rx="12" ry="6" fill="#ffe066" />
+    </svg>
+    <h3>Луна</h3>
+    <p>Лежит на солнышке и мурлычет</p>
+  </div>
+</div>
+  <div class="cat-card" onclick="sayMeow(this)">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="100" cy="100" r="42" fill="#ffd9d9" />
+      <path d="M68 70 Q64 52 84 60 Q94 52 102 70" fill="none" stroke="#ffd9d9" stroke-width="8" stroke-linecap="round" />
+      <path d="M132 70 Q136 52 116 60 Q106 52 98 70" fill="none" stroke="#ffd9d9" stroke-width="8" stroke-linecap="round" />
+      <circle cx="90" cy="96" r="3" fill="#333" />
+      <circle cx="110" cy="96" r="3" fill="#333" />
+      <circle cx="100" cy="104" r="3.5" fill="#d65a7a" />
+      <path d="M100 138 Q94 132 88 138 Q82 144 88 150 Q100 162 100 162 Q100 162 112 150 Q118 144 112 138 Q106 132 100 138" fill="#ff6b9d" />
+    </svg>
+    <h3>Мурка</h3>
+    <p>Дарит сердечко 💖</p>
+  </div>
+
+  <div class="cat-card" onclick="sayMeow(this)">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="100" cy="128" rx="46" ry="48" fill="#d4a373" />
+      <circle cx="100" cy="82" r="34" fill="#d4a373" />
+      <path d="M74 64 Q70 38 88 56 Q98 50 106 64" fill="none" stroke="#d4a373" stroke-width="8" stroke-linecap="round" />
+      <path d="M126 64 Q130 38 112 56 Q102 50 94 64" fill="none" stroke="#d4a373" stroke-width="8" stroke-linecap="round" />
+      <circle cx="88" cy="80" r="4" fill="#333" />
+      <circle cx="112" cy="80" r="4" fill="#333" />
+      <circle cx="100" cy="88" r="4" fill="#c16a4a" />
+      <line x1="74" y1="90" x2="60" y2="90" stroke="#8b6a50" stroke-width="2" />
+      <line x1="126" y1="90" x2="140" y2="90" stroke="#8b6a50" stroke-width="2" />
+      <path d="M140 124 Q160 124 168 106 Q162 88 150 94" fill="none" stroke="#d4a373" stroke-width="8" stroke-linecap="round" />
+      <circle cx="72" cy="152" r="10" fill="#d4a373" />
+    </svg>
+    <h3>Тимофей</h3>
+    <p>Черепаховый красавец</p>
+  </div>
+</div>
+
+<div class="meow" id="meowText"></div>
+
+<div class="controls">
+  <button onclick="changeTheme('pink')" id="btnPink">Розовая тема</button>
+  <button onclick="changeTheme('blue')" id="btnBlue">Синяя тема</button>
+  <button onclick="changeTheme('green')" id="btnGreen">Зелёная тема</button>
+  <button onclick="changeTheme('default')" id="btnDefault">По умолчанию</button>
+</div>
+
+<script>
+function sayMeow(card) {
+  const name = card.querySelector('h3').textContent;
+  const el = document.getElementById('meowText');
+  el.textContent = name + ' говорит: Мяу! 🐱';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1200);
+}
+
+function changeTheme(theme) {
+  const body = document.body;
+  if (theme === 'pink') body.style.background = 'linear-gradient(135deg, #ffeef8, #ffe5ec)';
+  else if (theme === 'blue') body.style.background = 'linear-gradient(135deg, #e0f7fa, #b2ebf2)';
+  else if (theme === 'green') body.style.background = 'linear-gradient(135deg, #e8f5e9, #c8e6c9)';
+  else body.style.background = 'linear-gradient(135deg, #ffeef8 0%, #e0f7fa 100%)';
+  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + theme.charAt(0).toUpperCase() + theme.slice(1)).classList.add('active');
+}
+</script>
+
+</body>
+</html>
