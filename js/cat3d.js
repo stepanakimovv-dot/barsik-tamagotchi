@@ -616,38 +616,59 @@ function buildAccessories() {
   C.head.add(top);
   C.acc.tophat = top;
 
-  // 🦄 Рог единорога — винтовой, на лбу
-  const horn = new THREE.Group();
-  const goldMat = mat(0xffd700, { metalness: 0.75, roughness: 0.2 });
-  const H = 0.62, R0 = 0.085;
-  const bodyCone = new THREE.Mesh(new THREE.ConeGeometry(R0, H, 18), goldMat);
-  bodyCone.position.y = H / 2;
-  horn.add(bodyCone);
-  // Спиральный валик
-  const turns = 3.2, segs = 72, pts = [];
-  for (let i = 0; i <= segs; i++) {
-    const u = i / segs;
-    const y = u * H;
-    const r = R0 * (1 - u) * 0.95 + 0.004;
-    const a = u * turns * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+  // 🦄 Рог единорога — витой, цельный, на лбу
+  function twistedHornGeometry(H, R, flutes, twist, segH, segA) {
+    const pos = [], idx = [];
+    for (let i = 0; i <= segH; i++) {
+      const u = i / segH;
+      const y = u * H;
+      const baseR = R * Math.pow(1 - u, 0.8);
+      const rowTwist = u * twist;
+      for (let j = 0; j <= segA; j++) {
+        const a = (j / segA) * Math.PI * 2;
+        const groove = 1 + 0.2 * Math.sin(a * flutes + rowTwist);
+        const r = Math.max(0.0008, baseR * groove);
+        pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      }
+    }
+    for (let i = 0; i < segH; i++) {
+      for (let j = 0; j < segA; j++) {
+        const a0 = i * (segA + 1) + j, a1 = a0 + 1;
+        const b0 = a0 + segA + 1, b1 = b0 + 1;
+        idx.push(a0, b0, a1, a1, b0, b1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
   }
-  const spiral = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segs, 0.02, 6, false),
-    goldMat
+
+  const horn = new THREE.Group();
+  const ivory = mat(0xfff6e0, { metalness: 0.5, roughness: 0.2 });
+  const hornMesh = new THREE.Mesh(twistedHornGeometry(0.8, 0.14, 6, 9, 56, 28), ivory);
+  hornMesh.castShadow = true;
+  horn.add(hornMesh);
+  // Золотое кольцо у основания рога
+  const baseRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.125, 0.03, 8, 24),
+    mat(0xffd700, { metalness: 0.9, roughness: 0.2 })
   );
-  horn.add(spiral);
-  // Радужная грива — сзади рога, вдоль шеи
+  baseRing.rotation.x = Math.PI / 2;
+  baseRing.position.y = 0.04;
+  horn.add(baseRing);
+  // Радужная грива — сзади, вдоль шеи
   const rainbow = [0xff6b9d, 0xffb347, 0xffe066, 0x7ecfc0, 0x6a9fb5, 0xb39ddb];
   rainbow.forEach(function (col, i) {
     const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.1 - i * 0.008, 10, 10), mat(col));
-    tuft.position.set(0, 0.5 - i * 0.07, -0.2 - i * 0.09);
-    tuft.scale.set(0.8, 1.1, 0.9);
+    tuft.position.set(0, 0.42 - i * 0.07, -0.18 - i * 0.1);
+    tuft.scale.set(0.75, 1.15, 0.9);
     horn.add(tuft);
   });
   // На лбу, наклон вперёд-вверх
-  horn.position.set(0, 0.5, 0.6);
-  horn.rotation.x = 0.32;
+  horn.position.set(0, 0.5, 0.54);
+  horn.rotation.x = 0.22;
   horn.visible = false;
   C.head.add(horn);
   C.acc.horn = horn;
