@@ -14,7 +14,8 @@ const T = {
   yarnVel: new THREE.Vector2(), yarnActive: false,
   dragging: false, lastX: 0, lastY: 0,
   walkTarget: null, nextWalk: 2,
-  blinkT: 3, tailT: 0
+  blinkT: 3, tailT: 0,
+  moodHold: 0.4, bias: 'open', onIdleMood: null
 };
 
 function init3D(container) {
@@ -881,6 +882,34 @@ function setAnim(name) {
   T.animT = 0;
 }
 
+/* Живая мимика: котик сам меняет выражение мордочки в покое */
+function pickIdleExpression() {
+  const r = Math.random();
+  if (T.bias === 'sad' && r < 0.5) return 'sad';
+  if (T.bias === 'happy' && r < 0.45) return 'happy';
+  if (r < 0.28) return 'open';
+  if (r < 0.55) return 'happy';
+  if (r < 0.72) return 'closed';
+  if (r < 0.88) return 'meow';
+  if (r < 0.95) return 'sad';
+  return 'angry';
+}
+
+function idleMoodTick(dt) {
+  if (T.anim !== 'idle') return;
+  T.moodHold -= dt;
+  if (T.moodHold > 0) return;
+  const e = pickIdleExpression();
+  setExpression(e);
+  T.moodHold = 1.4 + Math.random() * 2.6;
+  if ((e === 'happy' || e === 'meow') && Math.random() < 0.5) {
+    spawnParticle(e === 'meow' ? '♪' : '💛', new THREE.Vector3(
+      (Math.random() - 0.5) * 0.8, 2.55, 0.5
+    ), { vel: new THREE.Vector3(0, 0.6, 0), life: 1.2, size: 0.3 });
+  }
+  if (T.onIdleMood) T.onIdleMood(e);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(T.clock.getDelta(), 0.05);
@@ -891,13 +920,16 @@ function animate() {
   if (T.expression === 'open' && T.anim === 'idle') {
     T.blinkT -= dt;
     if (T.blinkT <= 0) {
-      T.blinkT = 2.5 + Math.random() * 3;
+      T.blinkT = 1.5 + Math.random() * 2.2;
       setExpression('closed');
       setTimeout(function () {
         if (T.expression === 'closed') setExpression('open');
-      }, 140);
+      }, 130);
     }
   }
+
+  // Котик сам меняет мимику, когда отдыхает
+  idleMoodTick(dt);
 
   T.tailT += dt;
   C.tail.rotation.y = Math.sin(T.tailT * 2.2) * 0.35;
@@ -992,14 +1024,22 @@ function animate() {
       C.head.rotation.x = 0.4;
       C.head.position.y = 1.85;
       C.body.position.y = 0.88;
+      if (T.animT > 3) setIdleFromGame();
       break;
     }
     default: {
       C.head.rotation.x = Math.sin(t * 0.8) * 0.06;
+      C.head.rotation.y = Math.sin(t * 0.55) * 0.12;
       C.head.rotation.z = Math.sin(t * 0.5) * 0.04;
       C.head.position.y = 2.05 + Math.sin(t * 2.2) * 0.02;
       C.body.position.y = 0.95;
       C.root.position.y = 0;
+      // Шевеление ушками
+      if (T.expression !== 'sad' && T.expression !== 'angry' && T.expression !== 'hiss') {
+        const tw = Math.sin(t * 9) * 0.05 * (0.5 + 0.5 * Math.sin(t * 0.7));
+        C.earL.rotation.z = -0.35 + tw;
+        C.earR.rotation.z = 0.35 - tw;
+      }
       if (T.walkTarget) {
         const dx = T.walkTarget.x - C.root.position.x;
         const dz = T.walkTarget.z - C.root.position.z;

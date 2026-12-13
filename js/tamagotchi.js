@@ -629,30 +629,30 @@ function tick() {
 
 function autoSignals() {
   if (S.sleeping) return;
-  if (S.hunger < 25) {
-    thought('Мяу… я голодный! Покорми 🐟');
-    setAnim('sad'); setExpression('sad');
-  } else if (S.clean < 20) {
-    thought('Я испачкался… помой меня 🛁');
-    setExpression('sad');
-  } else if (S.energy < 15) {
-    thought('Так устал… уложи спать 💤');
-    setAnim('sad'); setExpression('sad');
-  } else if (S.mood < 25) {
-    thought('Мне грустно… погладь или поиграй 🥺');
-    setAnim('sad'); setExpression('sad');
-  } else if (S.hunger < 45 && Math.random() < 0.3) {
-    thought('Хочу кушать… 🐟');
-  } else if (S.mood > 80 && T.anim === 'idle') {
-    if (Math.random() < 0.15) {
-      setAnim('meow'); setExpression('happy'); playMeow();
-      thought('Мяу-мяу! Я счастлив! 😻');
-    }
-  }
+  // Подсказка для мимики: котик сам часто меняет выражение, а шкалы лишь задают тон
+  if (S.hunger < 30 || S.energy < 20 || S.mood < 30) T.bias = 'sad';
+  else if (S.mood > 70 && S.hunger > 45 && S.energy > 30) T.bias = 'happy';
+  else T.bias = 'open';
+
+  // Редкие просьбы-сообщения, а не каждый тик
+  if (Math.random() > 0.45) return;
+  if (S.hunger < 30) thought('Мяу… я голодный! Покорми 🐟');
+  else if (S.clean < 22) thought('Я испачкался… помой меня 🛁');
+  else if (S.energy < 18) thought('Так устал… уложи спать 💤');
+  else if (S.mood < 30) thought('Мне грустно… погладь или поиграй 🥺');
+  else if (S.hunger < 50) thought('Хочу кушать… 🐟');
+  else if (S.mood > 80) thought(['Мур-мур! 😻', 'Игривое настроение! 🧶', 'Обожаю тебя! 💖'][Math.floor(Math.random() * 3)]);
 }
 
 /* Клик по котику = погладить */
 T.onCatClick = function () { petCat(1); };
+
+/* Котик иногда сам мяукает/мурчит, когда меняет мимику */
+T.onIdleMood = function (mood) {
+  if (S.sleeping) return;
+  if (mood === 'meow' && Math.random() < 0.3) playMeow();
+  else if (mood === 'happy' && Math.random() < 0.2) playPurr();
+};
 
 /* Экспорт для onclick в HTML */
 window.toggleFood = toggleFood;
