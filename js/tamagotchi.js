@@ -322,10 +322,13 @@ function startPlay() {
   if (S.energy < 15) { thought('Я слишком устал… дай поспать 💤'); setAnim('sad'); setExpression('sad'); return; }
   playLeft = 20;
   playCaught = 0;
+  T.walkTarget = null;
+  T.busy = false;
+  T.pounce = 0;
   T.yarn.visible = true;
   T.yarnActive = true;
-  T.yarn.position.set(-1.5, 0.28, 1.0);
-  T.yarnVel.set(1.2, 0.8);
+  T.yarn.position.set(-1.9, 0.28, 1.3);
+  T.yarnVel.set(1.3, 0.9);
   setAnim('play');
   setExpression('happy');
   thought('Лови клубок! Кликай по нему! 🧶');
@@ -340,10 +343,15 @@ function onYarnClicked() {
   if (!T.yarnActive) return;
   playCaught++;
   playPop();
+  T.pounce = 0.45; // Барсик прыгает на клубок
+  // Клубок отскакивает от котика в сторону
+  const ax = T.yarn.position.x - T.cat.root.position.x;
+  const az = T.yarn.position.z - T.cat.root.position.z;
+  const al = Math.hypot(ax, az) || 1;
+  T.yarnVel.set((ax / al) * 2.4 + (Math.random() - 0.5), (az / al) * 2.4 + (Math.random() - 0.5));
   spawnParticle('💖', T.yarn.position.clone().add(new THREE.Vector3(0, 0.4, 0)), { life: 1, size: 0.4 });
-  // Котик прыгает к клубку
+  spawnParticle('🐾', T.cat.root.position.clone().add(new THREE.Vector3(0, 1.0, 0.5)), { vel: new THREE.Vector3(0, 1.2, 0.4), life: 0.7, size: 0.3 });
   setAnim('play');
-  T.animT = 0;
   thought(['Хватай! 🐾', 'Мур! Ещё! 🧶', 'Попался! 😻', 'Быстрее! 🎉'][playCaught % 4]);
   if (playCaught >= 5) { endPlay(true); return; }
 }
@@ -352,6 +360,7 @@ function endPlay(win) {
   clearInterval(playTimer);
   T.yarnActive = false;
   T.yarn.visible = false;
+  T.pounce = 0;
   $('btnPlay').disabled = false;
   S.games++;
   S.energy = clamp(S.energy - 12, 0, 100);
@@ -359,8 +368,8 @@ function endPlay(win) {
   S.hunger = clamp(S.hunger - 4, 0, 100);
   addCare(win ? 15 : 5 + playCaught);
   if (S.games >= 10) unlock('games_10');
-  setAnim(win ? 'meow' : 'idle');
-  setExpression(win ? 'happy' : 'open');
+  if (win) { setAnim('meow'); setExpression('happy'); }
+  else { setIdleFromGame(); setExpression('open'); }
   thought(win ? 'Ура! Мы поймали все клубочки! 😻🎉' : 'Ещё поиграем? 🧶');
   playMeow();
   updateUI();

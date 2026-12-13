@@ -16,7 +16,8 @@ const T = {
   walkTarget: null, nextWalk: 2,
   blinkT: 3, tailT: 0,
   moodHold: 0.4, bias: 'open', onIdleMood: null,
-  busy: false, onArrive: null, arriveT: 0, tub: null, waterBowl: null
+  busy: false, onArrive: null, arriveT: 0, tub: null, waterBowl: null,
+  pounce: 0
 };
 
 function init3D(container) {
@@ -1100,8 +1101,34 @@ function animate() {
       break;
     }
     case 'play': {
-      C.head.rotation.x = -0.15;
-      C.root.position.y = Math.abs(Math.sin(T.animT * 6)) * 0.35;
+      // Барсик гоняется за клубком и ловит его
+      if (T.yarn && T.yarn.visible) {
+        const dx = T.yarn.position.x - C.root.position.x;
+        const dz = T.yarn.position.z - C.root.position.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+        C.root.rotation.y = Math.atan2(dx, dz);
+        const gap = 0.72;
+        if (dist > gap) {
+          const run = (T.pounce > 0 ? 3.6 : 2.2) * dt;
+          C.root.position.x += (dx / dist) * run;
+          C.root.position.z += (dz / dist) * run;
+        }
+        const near = dist < 1.2;
+        C.head.rotation.x = -0.12 + (near ? -0.12 : -0.02);
+        C.head.rotation.y = Math.sin(T.animT * 6) * 0.06;
+        const bob = near ? 9 : 7;
+        C.root.position.y = Math.abs(Math.sin(T.animT * bob)) * (near ? 0.26 : 0.14);
+        // Тянется лапками к клубку
+        const swipe = near ? Math.max(0, Math.sin(T.animT * 12)) : 0;
+        if (C.pawFL) {
+          C.pawFL.position.y = 0.22 + swipe * 0.55;
+          C.pawFL.position.z = 0.75 + swipe * 0.35;
+        }
+        if (C.pawFR) {
+          C.pawFR.position.y = 0.22 + Math.max(0, Math.sin(T.animT * 12 + 1.6)) * 0.3;
+        }
+      }
+      if (T.pounce > 0) T.pounce -= dt;
       break;
     }
     case 'sad': {
@@ -1154,6 +1181,30 @@ function animate() {
     }
   }
 
+  // 🧶 Клубок катается по полу
+  if (T.yarnActive && T.yarn && T.yarn.visible) {
+    const yv = T.yarnVel;
+    T.yarn.position.x += yv.x * dt;
+    T.yarn.position.z += yv.y * dt;
+    T.yarn.rotation.z -= yv.x * dt * 3;
+    T.yarn.rotation.x += yv.y * dt * 3;
+    const d = Math.hypot(T.yarn.position.x, T.yarn.position.z);
+    if (d > 3.2) {
+      const nx = T.yarn.position.x / d, nz = T.yarn.position.z / d;
+      yv.x = -nx * Math.abs(yv.x) * 1.1 + (Math.random() - 0.5) * 0.8;
+      yv.y = -nz * Math.abs(yv.y) * 1.1 + (Math.random() - 0.5) * 0.8;
+      T.yarn.position.x = nx * 3.1;
+      T.yarn.position.z = nz * 3.1;
+    }
+    if (Math.random() < 0.5) {
+      yv.x += (Math.random() - 0.5) * dt * 3;
+      yv.y += (Math.random() - 0.5) * dt * 3;
+      const sp = Math.hypot(yv.x, yv.y);
+      if (sp > 2.6) { yv.x *= 2.6 / sp; yv.y *= 2.6 / sp; }
+      if (sp < 0.8 && sp > 0.01) { yv.x *= 1.6; yv.y *= 1.6; }
+    }
+  }
+
   updateParticles(dt);
   T.renderer.render(T.scene, T.camera);
 }
@@ -1165,6 +1216,8 @@ function setIdleFromGame() {
   T.cat.head.position.set(0, 2.05, 0.25);
   T.cat.root.position.y = 0;
   if (T.cat.mouthO) T.cat.mouthO.scale.set(1, 1.2, 0.6);
+  if (T.cat.pawFL) T.cat.pawFL.position.set(-0.42, 0.22, 0.75);
+  if (T.cat.pawFR) T.cat.pawFR.position.set(0.42, 0.22, 0.75);
 }
 
 if (typeof window !== 'undefined') {
