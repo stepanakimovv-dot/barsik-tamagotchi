@@ -32,8 +32,9 @@ function init3D(container) {
   T.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(T.renderer.domElement);
 
-  const amb = new THREE.AmbientLight(0xfff0f5, 0.65);
+  const amb = new THREE.AmbientLight(0xfff0f5, 0.7);
   T.scene.add(amb);
+  T.amb = amb;
   const sun = new THREE.DirectionalLight(0xffffff, 0.85);
   sun.position.set(5, 9, 5);
   sun.castShadow = true;
@@ -41,30 +42,12 @@ function init3D(container) {
   sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
   sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -8;
   T.scene.add(sun);
-  const pink = new THREE.PointLight(0xff8fab, 0.5, 15);
-  pink.position.set(-4, 3, -4);
-  T.scene.add(pink);
-
-  const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(9, 48),
-    new THREE.MeshStandardMaterial({ color: 0xffe5ec, roughness: 0.9 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  T.scene.add(floor);
-
-  const rug = new THREE.Mesh(
-    new THREE.CircleGeometry(2.6, 40),
-    new THREE.MeshStandardMaterial({ color: 0xd65a7a, roughness: 0.95 })
-  );
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.y = 0.01;
-  rug.receiveShadow = true;
-  T.scene.add(rug);
+  T.sun = sun;
 
   buildCat();
   buildAccessories();
   buildProps();
+  buildRoom('barbie');
 
   bindControls(container);
   window.addEventListener('resize', () => {
@@ -89,6 +72,221 @@ function updateCamera() {
 
 function mat(color, opts) {
   return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.75, metalness: 0.05 }, opts || {}));
+}
+
+/* ===== Интерьеры: барби и рай ===== */
+function marbleTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, '#fffdf8');
+  g.addColorStop(0.5, '#fff7e6');
+  g.addColorStop(1, '#fffdf8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(212,175,55,0.55)';
+  for (let i = 0; i < 26; i++) {
+    ctx.beginPath();
+    ctx.lineWidth = 0.5 + Math.random() * 2.5;
+    let x = Math.random() * 256, y = Math.random() * 256;
+    ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) {
+      x += (Math.random() - 0.5) * 130; y += (Math.random() - 0.5) * 130;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  return tex;
+}
+
+function makeCloud(scale) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, emissive: 0xfff2d0, emissiveIntensity: 0.25 });
+  const puffs = [
+    [0, 0, 0, 0.6], [0.55, 0.1, 0.1, 0.45], [-0.55, 0.05, -0.05, 0.42],
+    [0.25, 0.3, -0.1, 0.4], [-0.28, 0.28, 0.12, 0.38], [0.05, 0.42, 0, 0.34]
+  ];
+  puffs.forEach(function (p) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(p[3], 12, 12), m);
+    s.position.set(p[0], p[1], p[2]);
+    g.add(s);
+  });
+  g.scale.setScalar(scale || 1);
+  return g;
+}
+
+function buildRoom(style) {
+  T.roomStyle = style;
+  if (T.room) {
+    T.scene.remove(T.room);
+    T.room.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+    });
+  }
+  T.room = new THREE.Group();
+  T.clouds = [];
+  T.scene.add(T.room);
+  const R = T.room;
+  const paradise = (style === 'paradise');
+
+  // Фон и туман
+  if (paradise) {
+    T.scene.background.setHex(0xfff6e0);
+    T.scene.fog.color.setHex(0xfff2d8);
+    T.scene.fog.near = 11; T.scene.fog.far = 26;
+  } else {
+    T.scene.background.setHex(0xffc1d9);
+    T.scene.fog.color.setHex(0xffc1d9);
+    T.scene.fog.near = 10; T.scene.fog.far = 22;
+  }
+
+  // Пол
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(9, 56),
+    paradise
+      ? new THREE.MeshStandardMaterial({ map: marbleTexture(), roughness: 0.25, metalness: 0.15 })
+      : new THREE.MeshStandardMaterial({ color: 0xffe5ec, roughness: 0.9 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  R.add(floor);
+
+  // Лампы-акценты
+  const accent = new THREE.PointLight(paradise ? 0xffd98a : 0xff8fab, paradise ? 0.85 : 0.5, 18);
+  accent.position.set(-4, 4, -4);
+  R.add(accent);
+
+  if (paradise) buildParadise(R); else buildBarbie(R);
+
+  // Нимб виден только в раю
+  if (T.cat && T.cat.halo) T.cat.halo.visible = paradise;
+}
+
+function buildBarbie(R) {
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(2.6, 40),
+    new THREE.MeshStandardMaterial({ color: 0xd65a7a, roughness: 0.95 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.01;
+  rug.receiveShadow = true;
+  R.add(rug);
+}
+
+function buildParadise(R) {
+  const white = mat(0xfffdf7, { roughness: 0.5 });
+  const gold = mat(0xffd966, { metalness: 0.85, roughness: 0.25 });
+  const goldSoft = mat(0xf3d27a, { metalness: 0.6, roughness: 0.4 });
+
+  // Пушистый белый ковёр под котиком (из пухлых бусинок)
+  const rug = new THREE.Group();
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(Math.random()) * 2.4;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.28 + Math.random() * 0.16, 10, 10), white);
+    b.position.set(Math.cos(a) * rr, 0.12, Math.sin(a) * rr);
+    b.scale.y = 0.6;
+    rug.add(b);
+  }
+  R.add(rug);
+
+  // Облака — парят вокруг
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 4.2 + Math.random() * 2.6;
+    const sc = 0.7 + Math.random() * 0.9;
+    const cl = makeCloud(sc);
+    cl.position.set(Math.cos(a) * dist, 0.6 + Math.random() * 4.2, Math.sin(a) * dist);
+    cl.userData.baseY = cl.position.y;
+    cl.userData.phase = Math.random() * Math.PI * 2;
+    R.add(cl);
+    T.clouds.push(cl);
+  }
+  // Пара облаков прямо у котика
+  [2.3, 2.9].forEach(function (d, i) {
+    const cl = makeCloud(0.55 + i * 0.12);
+    cl.position.set(i === 0 ? -2.2 : 2.3, 0.5, d);
+    cl.userData.baseY = 0.5;
+    cl.userData.phase = i * 1.7;
+    R.add(cl);
+    T.clouds.push(cl);
+  });
+
+  // Золотые колонны по кругу
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const col = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 5.2, 16), white);
+    shaft.position.y = 2.6;
+    shaft.castShadow = true;
+    col.add(shaft);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.35, 16), gold);
+    base.position.y = 0.17;
+    col.add(base);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.4, 16), gold);
+    cap.position.y = 5.35;
+    col.add(cap);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 20), goldSoft);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.2;
+    col.add(ring);
+    const ring2 = ring.clone(); ring2.position.y = 3.9; col.add(ring2);
+    col.position.set(Math.cos(a) * 5.6, 0, Math.sin(a) * 5.6);
+    R.add(col);
+  }
+
+  // Золотая арка над котиком
+  const arch = new THREE.Group();
+  const archRadius = 2.6;
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(archRadius, 0.09, 10, 40, Math.PI), gold);
+  arch.add(arc);
+  // Колонны арки
+  [-archRadius, archRadius].forEach(function (x) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.0, 12), goldSoft);
+    leg.position.set(x, -1.5, 0);
+    leg.castShadow = true;
+    arch.add(leg);
+  });
+  // Ангельские крылышки на арке
+  [-1, 1].forEach(function (side) {
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.22 - i * 0.03, 10, 10), white);
+      f.scale.set(0.4, 1.3, 0.2);
+      f.position.set(side * (0.55 + i * 0.2), 0.9 + i * 0.22, 0);
+      f.rotation.z = side * (0.5 + i * 0.3);
+      arch.add(f);
+    }
+  });
+  arch.position.set(0, 3.0, -1.6);
+  R.add(arch);
+
+  // Пухлые подушки по краям
+  [[-3.4, 2.6], [3.4, 2.6], [-3.9, -1.4], [3.9, -1.4]].forEach(function (p) {
+    const cushion = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), white);
+    cushion.scale.set(1, 0.45, 0.8);
+    cushion.position.set(p[0], 0.34, p[1]);
+    cushion.castShadow = true;
+    cushion.receiveShadow = true;
+    R.add(cushion);
+    const tassel = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), goldSoft);
+    tassel.position.set(p[0], 0.55, p[1]);
+    R.add(tassel);
+  });
+
+  // Золотые звёздочки, парящие в воздухе
+  for (let i = 0; i < 14; i++) {
+    const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 + Math.random() * 0.06), gold);
+    st.position.set((Math.random() - 0.5) * 9, 1 + Math.random() * 5, (Math.random() - 0.5) * 9);
+    st.userData.baseY = st.position.y;
+    st.userData.phase = Math.random() * Math.PI * 2;
+    st.castShadow = false;
+    R.add(st);
+    T.clouds.push(st); // переиспользуем список для покачивания
+  }
 }
 
 function bindControls(el) {
@@ -418,40 +616,71 @@ function buildAccessories() {
   C.head.add(top);
   C.acc.tophat = top;
 
-  // 🦄 Рог единорога
+  // 🦄 Рог единорога — винтовой, на лбу
   const horn = new THREE.Group();
-  const hornMesh = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 12), mat(0xffd700, { metalness: 0.7, roughness: 0.2 }));
-  hornMesh.position.y = 0.9;
-  hornMesh.rotation.x = -0.3;
-  horn.add(hornMesh);
+  const goldMat = mat(0xffd700, { metalness: 0.75, roughness: 0.2 });
+  const H = 0.62, R0 = 0.085;
+  const bodyCone = new THREE.Mesh(new THREE.ConeGeometry(R0, H, 18), goldMat);
+  bodyCone.position.y = H / 2;
+  horn.add(bodyCone);
+  // Спиральный валик
+  const turns = 3.2, segs = 72, pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const y = u * H;
+    const r = R0 * (1 - u) * 0.95 + 0.004;
+    const a = u * turns * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  const spiral = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segs, 0.02, 6, false),
+    goldMat
+  );
+  horn.add(spiral);
+  // Радужная грива — сзади рога, вдоль шеи
   const rainbow = [0xff6b9d, 0xffb347, 0xffe066, 0x7ecfc0, 0x6a9fb5, 0xb39ddb];
   rainbow.forEach(function (col, i) {
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat(col));
-    const a = i * 0.7;
-    tuft.position.set(Math.sin(a) * 0.3, 0.55 + i * 0.06, -0.35 - i * 0.05);
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.1 - i * 0.008, 10, 10), mat(col));
+    tuft.position.set(0, 0.5 - i * 0.07, -0.2 - i * 0.09);
+    tuft.scale.set(0.8, 1.1, 0.9);
     horn.add(tuft);
   });
+  // На лбу, наклон вперёд-вверх
+  horn.position.set(0, 0.5, 0.6);
+  horn.rotation.x = 0.32;
   horn.visible = false;
   C.head.add(horn);
   C.acc.horn = horn;
 
-  // 👼 Крылья
+  // 👼 Крылья — пухлые, многослойные
   const wings = new THREE.Group();
-  const wingMat = mat(0xffffff, { roughness: 0.5 });
+  const wingMat = mat(0xffffff, { roughness: 0.45 });
+  const wingMat2 = mat(0xfff6e0, { roughness: 0.5 });
   [-1, 1].forEach(function (side) {
     const wing = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const feather = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), wingMat);
-      feather.scale.set(0.5, 1.4, 0.25);
-      feather.position.set(side * (0.35 + i * 0.22), 1.5 + i * 0.15, -0.75);
-      feather.rotation.z = side * (0.4 + i * 0.25);
-      wing.add(feather);
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.3 - i * 0.03, 12, 12), i % 2 ? wingMat2 : wingMat);
+      f.scale.set(0.45, 1.5, 0.28);
+      f.position.set(side * (0.3 + i * 0.2), 1.45 + i * 0.18, -0.8 - i * 0.06);
+      f.rotation.z = side * (0.35 + i * 0.28);
+      wing.add(f);
     }
     wings.add(wing);
   });
   wings.visible = false;
   C.root.add(wings);
   C.acc.wings = wings;
+
+  // 😇 Нимб (только в райском интерьере)
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.045, 8, 32),
+    mat(0xffe066, { metalness: 0.8, roughness: 0.2, emissive: 0x665500 })
+  );
+  halo.rotation.x = Math.PI / 2;
+  halo.position.set(0, 1.15, -0.05);
+  halo.visible = false;
+  C.head.add(halo);
+  C.halo = halo;
 
   C.root.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
 }
@@ -598,6 +827,18 @@ function animate() {
   C.tail.rotation.y = Math.sin(T.tailT * 2.2) * 0.35;
   C.tail.rotation.x = Math.sin(T.tailT * 1.4) * 0.12;
 
+  // Парение облаков и звёздочек + вращение нимба
+  if (T.clouds) {
+    for (let i = 0; i < T.clouds.length; i++) {
+      const c = T.clouds[i];
+      const u = c.userData;
+      if (u.baseY !== undefined) c.position.y = u.baseY + Math.sin(t * 0.6 + u.phase) * 0.18;
+      if (u.phase !== undefined) c.rotation.y += dt * 0.15;
+      if (u.phase !== undefined) c.rotation.x += dt * 0.06;
+    }
+  }
+  if (C.halo && C.halo.visible) C.halo.rotation.z += dt * 0.6;
+
   const breathe = 1 + Math.sin(t * 2.2) * 0.015;
   C.body.scale.set(breathe, 0.9 * (2 - breathe), 1.15 * breathe);
 
@@ -730,5 +971,6 @@ if (typeof window !== 'undefined') {
   window.setIdleFromGame = setIdleFromGame;
   window.setAccessory = setAccessory;
   window.applyAccessories = applyAccessories;
+  window.buildRoom = buildRoom;
 }
 

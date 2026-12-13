@@ -8,7 +8,7 @@ const S = {
   care: 0, born: Date.now(), last: Date.now(),
   sleeping: false, games: 0, fish: 0,
   achievements: [], owned: [], worn: [],
-  musicMode: 'synth', musicOn: false
+  musicMode: 'synth', musicOn: false, roomStyle: 'barbie'
 };
 
 const FRIENDS = [
@@ -374,15 +374,16 @@ function toggleShop(ev) {
 }
 
 function closePanels(except) {
-  ['foodMenu', 'shopPanel', 'musicPanel'].forEach(function (id) {
+  ['foodMenu', 'shopPanel', 'musicPanel', 'roomPanel'].forEach(function (id) {
     if (id !== except) $(id).classList.remove('open');
   });
 }
 
 function syncPanelBtns() {
-  const s = $('btnShop'), m = $('btnMusic');
+  const s = $('btnShop'), m = $('btnMusic'), r = $('btnRoom');
   if (s) s.classList.toggle('shop-on', $('shopPanel').classList.contains('open'));
   if (m) m.classList.toggle('music-on', $('musicPanel').classList.contains('open'));
+  if (r) r.classList.toggle('room-on', $('roomPanel').classList.contains('open'));
 }
 
 function renderShop() {
@@ -477,6 +478,34 @@ function loadMidiSafe() {
     startMusic();
     updateMusicBtn();
   });
+}
+
+/* ===== Интерьер ===== */
+function toggleRoomPanel(ev) {
+  if (ev) ev.stopPropagation();
+  const p = $('roomPanel');
+  closePanels('roomPanel');
+  const opening = !p.classList.contains('open');
+  if (opening) { updateRoomBtns(); p.classList.add('open'); }
+  else p.classList.remove('open');
+  syncPanelBtns();
+}
+
+function setRoom(style, ev) {
+  if (ev) ev.stopPropagation();
+  S.roomStyle = style;
+  buildRoom(style);
+  applyAccessories(S.worn);
+  updateRoomBtns();
+  playPop();
+  thought(style === 'paradise' ? 'Как тут райски! ☁️😇✨' : 'Снова мой розовый уголок 💗');
+  save();
+}
+
+function updateRoomBtns() {
+  const a = $('roomBarbie'), b = $('roomParadise');
+  if (a) a.classList.toggle('sel', S.roomStyle === 'barbie');
+  if (b) b.classList.toggle('sel', S.roomStyle === 'paradise');
 }
 
 /* ===== Микрофон: погладить голосом ===== */
@@ -629,12 +658,16 @@ window.toggleShop = toggleShop;
 window.toggleMusicPanel = toggleMusicPanel;
 window.buyItem = buyItem;
 window.toggleWear = toggleWear;
+window.toggleRoomPanel = toggleRoomPanel;
+window.setRoom = setRoom;
 
 /* Запуск */
 load();
 if (ageDays() >= 7) unlock('week');
 init3D($('scene'));
 applyAccessories(S.worn);
+buildRoom(S.roomStyle || 'barbie');
+updateRoomBtns();
 Music.mode = S.musicMode || 'synth';
 updateMusicBtn();
 bindMusicGesture();

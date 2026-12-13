@@ -73,6 +73,7 @@
   #actions button.sleeping { background: #4a6a8a !important; }
   #actions button.shop-on { background: #6a0dad !important; }
   #actions button.music-on { background: #4aa896 !important; }
+  #actions button.room-on { background: #d4af37 !important; color: #4a3a00; }
 
   /* Магазин */
   #shopPanel {
@@ -113,6 +114,26 @@
   }
   #musicPanel button:hover { background: #e0f5f0; }
   #musicPanel button.sel { background: #4aa896; color: white; }
+
+  /* Интерьер */
+  #roomPanel {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; gap: 10px; padding: 14px; z-index: 12;
+    width: min(520px, 94vw);
+  }
+  #roomPanel.open { display: flex; }
+  #roomPanel h3 { color: #8a6a00; font-size: 1.05rem; }
+  .room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .room-card {
+    border: 3px solid #f0e0b0; border-radius: 16px; padding: 12px;
+    cursor: pointer; text-align: center; background: #fffdf7;
+    transition: transform 0.15s, border-color 0.2s;
+  }
+  .room-card:hover { transform: translateY(-3px); border-color: #d4af37; }
+  .room-card.sel { border-color: #d4af37; box-shadow: 0 0 0 3px rgba(212,175,55,0.3) inset; }
+  .room-card .em { font-size: 1.7rem; }
+  .room-card .tt { font-weight: bold; color: #8a6a00; font-size: 0.9rem; }
+  .room-card .ds { font-size: 0.72rem; color: #8a7a5a; margin-top: 3px; }
   #foodMenu {
     position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
     display: none; gap: 8px; padding: 10px; z-index: 11;
@@ -209,6 +230,7 @@
   <button id="btnMic" onclick="toggleMic(event)">🎤 Голос</button>
   <button id="btnShop" onclick="toggleShop()">🛍️ Магазин</button>
   <button id="btnMusic" onclick="toggleMusicPanel()">🎵 Музыка</button>
+  <button id="btnRoom" onclick="toggleRoomPanel()">🏠 Интерьер</button>
 </nav>
 <div class="glass" id="hint">
   Крути мышкой сцену, зум колёсиком.<br>
@@ -228,6 +250,22 @@
   </div>
   <div class="row">
     <button onclick="toggleMusic(event)">▶️ Вкл / выкл музыку</button>
+  </div>
+</div>
+
+<div class="glass" id="roomPanel">
+  <h3>🏠 Выбери интерьер для Барсика</h3>
+  <div class="room-grid">
+    <div class="room-card" id="roomBarbie" onclick="setRoom('barbie', event)">
+      <div class="em">💗</div>
+      <div class="tt">Розовая мечта</div>
+      <div class="ds">Классический барби-стиль: розовый пол и коврик</div>
+    </div>
+    <div class="room-card" id="roomParadise" onclick="setRoom('paradise', event)">
+      <div class="em">☁️✨</div>
+      <div class="tt">Рай</div>
+      <div class="ds">Золото и белое: облака, колонны, арка с крылышками, нимб</div>
+    </div>
   </div>
 </div>
 
