@@ -7,7 +7,8 @@ const S = {
   hunger: 80, mood: 80, energy: 80, clean: 80,
   care: 0, born: Date.now(), last: Date.now(),
   sleeping: false, games: 0, fish: 0,
-  achievements: []
+  achievements: [], owned: [], worn: [],
+  musicMode: 'synth', musicOn: false
 };
 
 const FRIENDS = [
@@ -23,7 +24,8 @@ const ACH = {
   week: { icon: '📅', text: 'Неделя вместе!' },
   clean: { icon: '🫧', text: 'Чистюля — чистота 100!' },
   friend_2: { icon: '🌟', text: 'Вы стали лучшими друзьями!' },
-  soul: { icon: '💖', text: 'Родственная душа!' }
+  soul: { icon: '💖', text: 'Родственная душа!' },
+  fashion: { icon: '🕶️', text: 'Модник — 3 аксессуара!' }
 };
 
 function $(id) { return document.getElementById(id); }
@@ -195,7 +197,11 @@ function canAct() {
 /* ===== Действия ===== */
 function toggleFood() {
   if (S.sleeping) { thought('Тсс… я сплю 💤'); return; }
-  $('foodMenu').classList.toggle('open');
+  const m = $('foodMenu');
+  const opening = !m.classList.contains('open');
+  closePanels('foodMenu');
+  if (opening) m.classList.add('open');
+  syncPanelBtns();
 }
 
 const FOODS = {
@@ -346,6 +352,133 @@ function toggleSleep() {
   save();
 }
 
+/* ===== Магазин аксессуаров ===== */
+const SHOP = [
+  { id: 'bow', ic: '🎀', nm: 'Бантик', price: 30 },
+  { id: 'glasses', ic: '🕶️', nm: 'Очки', price: 60 },
+  { id: 'scarf', ic: '🧣', nm: 'Шарфик', price: 80 },
+  { id: 'tophat', ic: '🎩', nm: 'Цилиндр', price: 120 },
+  { id: 'horn', ic: '🦄', nm: 'Рог единорога', price: 200 },
+  { id: 'wings', ic: '👼', nm: 'Крылья', price: 350 }
+];
+
+function isOwned(id) { return S.owned.indexOf(id) >= 0; }
+function isWorn(id) { return S.worn.indexOf(id) >= 0; }
+
+function toggleShop(ev) {
+  if (ev) ev.stopPropagation();
+  const p = $('shopPanel');
+  closePanels('shopPanel');
+  if (!p.classList.contains('open')) { renderShop(); p.classList.add('open'); syncPanelBtns(); }
+  else { p.classList.remove('open'); syncPanelBtns(); }
+}
+
+function closePanels(except) {
+  ['foodMenu', 'shopPanel', 'musicPanel'].forEach(function (id) {
+    if (id !== except) $(id).classList.remove('open');
+  });
+}
+
+function syncPanelBtns() {
+  const s = $('btnShop'), m = $('btnMusic');
+  if (s) s.classList.toggle('shop-on', $('shopPanel').classList.contains('open'));
+  if (m) m.classList.toggle('music-on', $('musicPanel').classList.contains('open'));
+}
+
+function renderShop() {
+  $('shopCoins').textContent = 'Очков заботы: ' + S.care;
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  SHOP.forEach(function (it) {
+    const owned = isOwned(it.id);
+    const worn = isWorn(it.id);
+    const card = document.createElement('div');
+    card.className = 'shop-item';
+    let btn;
+    if (!owned) {
+      const can = S.care >= it.price;
+      btn = '<button ' + (can ? '' : 'disabled ') + 'onclick="buyItem(\'' + it.id + '\')">' +
+        (can ? 'Купить' : 'Нужно ' + (it.price - Math.floor(S.care)) + ' 🪙') + '</button>';
+    } else {
+      btn = '<button class="' + (worn ? 'worn' : '') + '" onclick="toggleWear(\'' + it.id + '\')">' +
+        (worn ? '✓ Надето' : 'Надеть') + '</button>';
+    }
+    card.innerHTML = '<div class="ic">' + it.ic + '</div><div class="nm">' + it.nm +
+      '</div><div class="pr">' + it.price + ' 🪙</div>' + btn;
+    grid.appendChild(card);
+  });
+}
+
+function buyItem(id) {
+  const it = SHOP.filter(function (x) { return x.id === id; })[0];
+  if (!it || isOwned(id)) return;
+  if (S.care < it.price) { toast('Не хватает очков заботы 🪙'); return; }
+  S.care -= it.price;
+  S.owned.push(id);
+  S.worn.push(id);
+  setAccessory(id, true);
+  playPop();
+  spawnParticle('🎉', new THREE.Vector3(0, 2.6, 0.6), { vel: new THREE.Vector3(0, 1.2, 0), life: 1.6, size: 0.5 });
+  thought('Ураа! Обновка — ' + it.ic + ' ' + it.nm + '!');
+  toast('🛍️ Куплено: ' + it.ic + ' ' + it.nm);
+  if (S.owned.length >= 3) unlock('fashion');
+  updateUI();
+  renderShop();
+  save();
+}
+
+function toggleWear(id) {
+  if (!isOwned(id)) return;
+  const i = S.worn.indexOf(id);
+  if (i >= 0) { S.worn.splice(i, 1); setAccessory(id, false); }
+  else { S.worn.push(id); setAccessory(id, true); }
+  playPop();
+  renderShop();
+  save();
+}
+
+/* ===== Панель музыки ===== */
+function toggleMusicPanel(ev) {
+  if (ev) ev.stopPropagation();
+  const p = $('musicPanel');
+  closePanels('musicPanel');
+  const opening = !p.classList.contains('open');
+  if (opening) p.classList.add('open'); else p.classList.remove('open');
+  syncPanelBtns();
+  if (opening && typeof updateMusicBtn === 'function') updateMusicBtn();
+}
+
+/* Включаем/выключаем музыку по клику в любом месте при первом взаимодействии */
+let musicGestureBound = false;
+function bindMusicGesture() {
+  if (musicGestureBound) return;
+  musicGestureBound = true;
+  window.addEventListener('pointerdown', function once() {
+    if (S.musicOn && !Music.on) {
+      if (Music.mode === 'midi' && (!Music.midi || !Music.midi.length)) {
+        loadMidiSafe();
+      } else {
+        startMusic();
+        updateMusicBtn();
+      }
+    }
+    window.removeEventListener('pointerdown', once);
+  });
+}
+
+function loadMidiSafe() {
+  loadMidi('barbie_meow.mid').then(function (n) {
+    toast('🎹 MIDI загружен: ' + n + ' нот');
+    startMusic();
+    updateMusicBtn();
+  }).catch(function () {
+    toast('MIDI недоступен — включил синтезатор');
+    Music.mode = 'synth';
+    startMusic();
+    updateMusicBtn();
+  });
+}
+
 /* ===== Микрофон: погладить голосом ===== */
 const mic = { on: false, analyser: null, stream: null, timeData: null, freqData: null, raf: null };
 
@@ -492,11 +625,19 @@ window.petCat = petCat;
 window.washCat = washCat;
 window.toggleSleep = toggleSleep;
 window.toggleMic = toggleMic;
+window.toggleShop = toggleShop;
+window.toggleMusicPanel = toggleMusicPanel;
+window.buyItem = buyItem;
+window.toggleWear = toggleWear;
 
 /* Запуск */
 load();
 if (ageDays() >= 7) unlock('week');
 init3D($('scene'));
+applyAccessories(S.worn);
+Music.mode = S.musicMode || 'synth';
+updateMusicBtn();
+bindMusicGesture();
 setExpression('open');
 updateUI();
 setInterval(tick, 4000);

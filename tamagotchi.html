@@ -71,6 +71,48 @@
   #actions button:disabled { background: #c5b0b6; cursor: not-allowed; transform: none; }
   #actions button.listening { background: #6a9fb5 !important; }
   #actions button.sleeping { background: #4a6a8a !important; }
+  #actions button.shop-on { background: #6a0dad !important; }
+  #actions button.music-on { background: #4aa896 !important; }
+
+  /* Магазин */
+  #shopPanel {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; gap: 8px; padding: 14px; z-index: 12;
+    width: min(560px, 94vw); max-height: 62vh; overflow-y: auto;
+  }
+  #shopPanel.open { display: flex; }
+  #shopPanel h3 { color: #6a0dad; font-size: 1.05rem; margin-bottom: 4px; }
+  #shopPanel .coins { font-size: 0.85rem; color: #8a5a6a; margin-bottom: 6px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .shop-item {
+    background: rgba(255,255,255,0.9); border: 2px solid #f0d0d8; border-radius: 14px;
+    padding: 10px; text-align: center; transition: border-color 0.2s, transform 0.15s;
+  }
+  .shop-item:hover { border-color: #d65a7a; transform: translateY(-2px); }
+  .shop-item .ic { font-size: 1.8rem; }
+  .shop-item .nm { font-size: 0.85rem; color: #6a0dad; font-weight: bold; }
+  .shop-item .pr { font-size: 0.75rem; color: #8a5a6a; margin: 3px 0 6px; }
+  .shop-item button {
+    width: 100%; padding: 6px; border: none; border-radius: 9px; cursor: pointer;
+    background: #d65a7a; color: white; font-size: 0.8rem; font-family: inherit;
+  }
+  .shop-item button:hover { background: #c44a69; }
+  .shop-item button.worn { background: #4aa896; }
+  .shop-item button:disabled { background: #c5b0b6; cursor: not-allowed; }
+
+  /* Музыка */
+  #musicPanel {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; gap: 8px; padding: 12px 16px; z-index: 12;
+  }
+  #musicPanel.open { display: flex; }
+  #musicPanel .row { display: flex; gap: 8px; align-items: center; }
+  #musicPanel button {
+    padding: 7px 12px; border: 2px solid #4aa896; border-radius: 10px;
+    background: white; color: #2a7a6a; cursor: pointer; font-size: 0.85rem; font-family: inherit;
+  }
+  #musicPanel button:hover { background: #e0f5f0; }
+  #musicPanel button.sel { background: #4aa896; color: white; }
   #foodMenu {
     position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
     display: none; gap: 8px; padding: 10px; z-index: 11;
@@ -165,14 +207,33 @@
   <button id="btnWash" onclick="washCat()">🛁 Помыть</button>
   <button id="btnSleep" onclick="toggleSleep()">💤 Спать</button>
   <button id="btnMic" onclick="toggleMic(event)">🎤 Голос</button>
+  <button id="btnShop" onclick="toggleShop()">🛍️ Магазин</button>
+  <button id="btnMusic" onclick="toggleMusicPanel()">🎵 Музыка</button>
 </nav>
 <div class="glass" id="hint">
   Крути мышкой сцену, зум колёсиком.<br>
   Кликай по котику — гладишь!<br>
   <div id="micStatus">🎤 Голос: выключен</div>
 </div>
+<div class="glass" id="shopPanel">
+  <h3>🛍️ Магазин аксессуаров</h3>
+  <div class="coins" id="shopCoins">Очков заботы: 0</div>
+  <div class="shop-grid" id="shopGrid"></div>
+</div>
+
+<div class="glass" id="musicPanel">
+  <div class="row">
+    <button id="modeSynth" onclick="setMusicMode('synth', event)">🎵 Синтезатор</button>
+    <button id="modeMidi" onclick="setMusicMode('midi', event)">🎹 Barbie MIDI</button>
+  </div>
+  <div class="row">
+    <button onclick="toggleMusic(event)">▶️ Вкл / выкл музыку</button>
+  </div>
+</div>
+
 <script src="lib/three.min.js"></script>
 <script src="js/cat3d.js"></script>
+<script src="js/music.js"></script>
 <script src="js/tamagotchi.js"></script>
 </body>
 </html>

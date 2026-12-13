@@ -63,6 +63,7 @@ function init3D(container) {
   T.scene.add(rug);
 
   buildCat();
+  buildAccessories();
   buildProps();
 
   bindControls(container);
@@ -327,6 +328,145 @@ function buildCat() {
   root.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
 }
 
+/* ===== Аксессуары (магазин) ===== */
+function buildAccessories() {
+  const C = T.cat;
+  C.acc = {};
+
+  // 🎀 Бантик (на левом ухе)
+  const bow = new THREE.Group();
+  const bowMat = mat(0xff1493, { roughness: 0.5 });
+  const k1 = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 4), bowMat);
+  k1.rotation.z = Math.PI / 2;
+  k1.position.x = -0.12;
+  const k2 = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 4), bowMat);
+  k2.rotation.z = -Math.PI / 2;
+  k2.position.x = 0.12;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), mat(0xff69b4));
+  bow.add(k1); bow.add(k2); bow.add(knot);
+  bow.position.set(-0.42, 0.72, 0.15);
+  bow.rotation.z = 0.3;
+  bow.visible = false;
+  C.head.add(bow);
+  C.acc.bow = bow;
+
+  // 🕶️ Очки
+  const glasses = new THREE.Group();
+  const frame = mat(0x222222, { roughness: 0.3, metalness: 0.4 });
+  const lens = new THREE.MeshBasicMaterial({ color: 0x223344, transparent: true, opacity: 0.55 });
+  [-0.3, 0.3].forEach(function (x) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20), frame);
+    ring.position.set(x, 0.12, 0.66);
+    glasses.add(ring);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.15, 20), lens);
+    gl.position.set(x, 0.12, 0.68);
+    glasses.add(gl);
+  });
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 6), frame);
+  bridge.rotation.z = Math.PI / 2;
+  bridge.position.set(0, 0.12, 0.66);
+  glasses.add(bridge);
+  const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 6), frame);
+  arm1.rotation.x = Math.PI / 2;
+  arm1.position.set(-0.62, 0.12, 0.4);
+  glasses.add(arm1);
+  const arm2 = arm1.clone();
+  arm2.position.x = 0.62;
+  glasses.add(arm2);
+  glasses.visible = false;
+  C.head.add(glasses);
+  C.acc.glasses = glasses;
+
+  // 🧣 Шарфик
+  const scarf = new THREE.Group();
+  const scMat = mat(0xd65a7a, { roughness: 0.7 });
+  const scMat2 = mat(0xffe5ec, { roughness: 0.7 });
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 10, 24), scMat);
+  ring1.rotation.x = Math.PI / 2;
+  ring1.position.y = 1.62;
+  scarf.add(ring1);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.1, 10, 24), scMat2);
+  ring2.rotation.x = Math.PI / 2;
+  ring2.position.y = 1.72;
+  scarf.add(ring2);
+  const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.06), scMat);
+  tail1.position.set(0.25, 1.3, 0.55);
+  tail1.rotation.x = 0.3;
+  scarf.add(tail1);
+  const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 0.06), scMat2);
+  tail2.position.set(0.42, 1.32, 0.5);
+  tail2.rotation.x = 0.35;
+  scarf.add(tail2);
+  scarf.visible = false;
+  C.root.add(scarf);
+  C.acc.scarf = scarf;
+
+  // 🎩 Цилиндр
+  const top = new THREE.Group();
+  const hatMat = mat(0x1a1a2a, { roughness: 0.4 });
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 20), hatMat);
+  hatTop.position.y = 0.3;
+  top.add(hatTop);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 24), hatMat);
+  top.add(brim);
+  const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 20), mat(0xff1493));
+  ribbon.position.y = 0.08;
+  top.add(ribbon);
+  top.position.set(0, 0.95, 0);
+  top.scale.setScalar(0.85);
+  top.visible = false;
+  C.head.add(top);
+  C.acc.tophat = top;
+
+  // 🦄 Рог единорога
+  const horn = new THREE.Group();
+  const hornMesh = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 12), mat(0xffd700, { metalness: 0.7, roughness: 0.2 }));
+  hornMesh.position.y = 0.9;
+  hornMesh.rotation.x = -0.3;
+  horn.add(hornMesh);
+  const rainbow = [0xff6b9d, 0xffb347, 0xffe066, 0x7ecfc0, 0x6a9fb5, 0xb39ddb];
+  rainbow.forEach(function (col, i) {
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat(col));
+    const a = i * 0.7;
+    tuft.position.set(Math.sin(a) * 0.3, 0.55 + i * 0.06, -0.35 - i * 0.05);
+    horn.add(tuft);
+  });
+  horn.visible = false;
+  C.head.add(horn);
+  C.acc.horn = horn;
+
+  // 👼 Крылья
+  const wings = new THREE.Group();
+  const wingMat = mat(0xffffff, { roughness: 0.5 });
+  [-1, 1].forEach(function (side) {
+    const wing = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const feather = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), wingMat);
+      feather.scale.set(0.5, 1.4, 0.25);
+      feather.position.set(side * (0.35 + i * 0.22), 1.5 + i * 0.15, -0.75);
+      feather.rotation.z = side * (0.4 + i * 0.25);
+      wing.add(feather);
+    }
+    wings.add(wing);
+  });
+  wings.visible = false;
+  C.root.add(wings);
+  C.acc.wings = wings;
+
+  C.root.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+}
+
+function setAccessory(id, on) {
+  const a = T.cat.acc && T.cat.acc[id];
+  if (a) a.visible = !!on;
+}
+
+function applyAccessories(list) {
+  Object.keys(T.cat.acc || {}).forEach(function (k) {
+    setAccessory(k, list && list.indexOf(k) >= 0);
+  });
+}
+
 function buildProps() {
   // Миска
   T.bowl = new THREE.Group();
@@ -588,5 +728,7 @@ if (typeof window !== 'undefined') {
   window.setAnim = setAnim;
   window.spawnParticle = spawnParticle;
   window.setIdleFromGame = setIdleFromGame;
+  window.setAccessory = setAccessory;
+  window.applyAccessories = applyAccessories;
 }
 
