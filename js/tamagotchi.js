@@ -195,9 +195,59 @@ function playPop() {
   osc.start(t); osc.stop(t + 0.15);
 }
 
+// Чавканье
+function playChew() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  for (let i = 0; i < 2; i++) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    const tt = t + i * 0.11;
+    o.type = 'square';
+    o.frequency.setValueAtTime(200, tt);
+    o.frequency.exponentialRampToValueAtTime(90, tt + 0.05);
+    g.gain.setValueAtTime(0.001, tt);
+    g.gain.exponentialRampToValueAtTime(0.07, tt + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, tt + 0.07);
+    o.connect(g).connect(ctx.destination);
+    o.start(tt); o.stop(tt + 0.09);
+  }
+}
+
+// Лакание воды
+function playLap() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 0.12);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 2;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.09, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  src.connect(bp).connect(g).connect(ctx.destination);
+  src.start(t); src.stop(t + 0.13);
+}
+
+// Всплеск воды
+function playSplash() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 0.5);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  src.connect(lp).connect(g).connect(ctx.destination);
+  src.start(t); src.stop(t + 0.55);
+}
+
 function canAct() {
   if (S.sleeping) { thought('Тсс… я сплю 💤'); return false; }
-  if (T.anim === 'eat' || T.anim === 'wash' || T.anim === 'meow' || T.anim === 'hiss') return false;
+  if (T.busy) return false;
+  if (T.anim === 'eat' || T.anim === 'wash' || T.anim === 'meow' || T.anim === 'hiss' || T.anim === 'drink') return false;
   return true;
 }
 
@@ -222,18 +272,46 @@ function feed(kind) {
   const f = FOODS[kind];
   if (!f) return;
   if (S.hunger >= 98) { thought('Я не голоден, спасибо! 🐱'); return; }
-  $('foodMenu').classList.remove('open');
-  S.hunger = clamp(S.hunger + f.add, 0, 100);
-  S.mood = clamp(S.mood + f.mood, 0, 100);
-  addCare(5);
-  setAnim('eat');
-  setExpression('happy');
-  thought(f.say);
-  playMeow();
-  spawnParticle(f.emoji, new THREE.Vector3(1.6, 0.8, 0.8), { vel: new THREE.Vector3(0, 0.5, 0), life: 1.5, size: 0.5 });
-  if (kind === 'fish') { S.fish++; unlock('first_fish'); }
-  updateUI();
-  save();
+  closePanels('foodMenu');
+  syncPanelBtns();
+  const bx = T.bowl.position.x, bz = T.bowl.position.z;
+  thought('Иду к миске! 🍽️');
+  moveTo(bx, bz - 0.72, function () {
+    T.cat.root.rotation.y = 0;
+    if (T.foodMesh) { T.foodMesh.visible = true; T.foodMesh.position.set(bx, 0.22, bz); }
+    setAnim('eat');
+    setExpression('eat');
+    thought(f.say);
+    spawnParticle(f.emoji, new THREE.Vector3(bx, 0.7, bz), { vel: new THREE.Vector3(0, 0.5, 0), life: 1.4, size: 0.45 });
+    playChew();
+    let n = 0;
+    const chew = setInterval(function () {
+      if (T.anim !== 'eat' || n++ > 5) { clearInterval(chew); return; }
+      playChew();
+    }, 400);
+    S.hunger = clamp(S.hunger + f.add, 0, 100);
+    S.mood = clamp(S.mood + f.mood, 0, 100);
+    addCare(5);
+    if (kind === 'fish') { S.fish++; unlock('first_fish'); }
+    updateUI(); save();
+    // После еды — попить из поилки
+    setTimeout(function () {
+      if (S.sleeping) { T.busy = false; return; }
+      const wx = T.waterBowl.position.x, wz = T.waterBowl.position.z;
+      moveTo(wx, wz - 0.68, function () {
+        T.cat.root.rotation.y = 0;
+        setAnim('drink');
+        setExpression('drink');
+        thought('Буль-буль… 💧');
+        playLap();
+        const lap = setInterval(function () {
+          if (T.anim !== 'drink') { clearInterval(lap); return; }
+          playLap();
+        }, 550);
+        setTimeout(function () { clearInterval(lap); T.busy = false; }, 2100);
+      });
+    }, 2800);
+  });
 }
 
 /* Мини-игра: лови клубок */
@@ -312,26 +390,36 @@ function petCat(n) {
   save();
 }
 
-/* Помыть */
+/* Помыть — котик идёт в ванну */
 function washCat() {
   if (!canAct()) return;
-  S.clean = clamp(S.clean + 40, 0, 100);
-  S.mood = clamp(S.mood - 4, 0, 100); // сначала не очень
-  addCare(6);
-  setAnim('wash');
-  setExpression('angry');
-  playHiss();
-  thought('Мяу! Только не вода! 😾');
-  if (S.clean >= 100) unlock('clean');
-  setTimeout(function () {
-    setExpression('happy');
-    S.mood = clamp(S.mood + 10, 0, 100);
-    thought('Хотя теперь я чистый и красивый! 😻✨');
-    updateUI();
-    save();
-  }, 2200);
-  updateUI();
-  save();
+  const tx = T.tub.position.x, tz = T.tub.position.z;
+  thought('Иду купаться! 🛁');
+  moveTo(tx, tz, function () {
+    T.cat.root.position.set(tx, 0, tz);
+    T.cat.root.rotation.y = 0;
+    setAnim('wash');
+    setExpression('angry');
+    playSplash();
+    thought('Мяу! Только не вода! 😾');
+    S.clean = clamp(S.clean + 40, 0, 100);
+    S.mood = clamp(S.mood - 4, 0, 100); // сначала не очень нравится
+    addCare(6);
+    if (S.clean >= 100) unlock('clean');
+    updateUI(); save();
+    setTimeout(function () {
+      if (S.sleeping) { T.busy = false; return; }
+      setExpression('happy');
+      S.mood = clamp(S.mood + 10, 0, 100);
+      thought('Теперь я чистый и красивый! 😻✨');
+      updateUI(); save();
+      // Вылезти из ванны
+      moveTo(tx + 1.8, tz, function () {
+        setExpression('open');
+        T.busy = false;
+      });
+    }, 2600);
+  });
 }
 
 /* Сон */

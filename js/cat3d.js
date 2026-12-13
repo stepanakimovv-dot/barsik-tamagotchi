@@ -15,7 +15,8 @@ const T = {
   dragging: false, lastX: 0, lastY: 0,
   walkTarget: null, nextWalk: 2,
   blinkT: 3, tailT: 0,
-  moodHold: 0.4, bias: 'open', onIdleMood: null
+  moodHold: 0.4, bias: 'open', onIdleMood: null,
+  busy: false, onArrive: null, arriveT: 0, tub: null, waterBowl: null
 };
 
 function init3D(container) {
@@ -774,7 +775,7 @@ function refreshAccessories() {
 }
 
 function buildProps() {
-  // Миска
+  // 🍖 Миска с едой
   T.bowl = new THREE.Group();
   const bowlMat = mat(0x6a9fb5, { roughness: 0.5 });
   const bowlOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.22, 20), bowlMat);
@@ -782,11 +783,59 @@ function buildProps() {
   const bowlIn = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.18, 20), mat(0x4a6a8a));
   bowlIn.position.y = 0.04;
   T.bowl.add(bowlIn);
-  T.bowl.position.set(1.6, 0.11, 0.8);
+  T.bowl.position.set(1.4, 0.11, 0.8);
   T.bowl.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
   T.scene.add(T.bowl);
 
-  // Клубок
+  // Еда в миске (появляется во время кормления)
+  T.foodMesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), mat(0xff8c42, { roughness: 0.6 }));
+  T.foodMesh.scale.set(1.4, 0.6, 1);
+  T.foodMesh.position.set(1.4, 0.22, 0.8);
+  T.foodMesh.visible = false;
+  T.scene.add(T.foodMesh);
+
+  // 💧 Поилка с водой
+  T.waterBowl = new THREE.Group();
+  const wbMat = mat(0x5aa9d6, { roughness: 0.4 });
+  const wbOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.2, 20), wbMat);
+  T.waterBowl.add(wbOuter);
+  const wbWater = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20),
+    new THREE.MeshStandardMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.8, roughness: 0.1, metalness: 0.2 })
+  );
+  wbWater.position.y = 0.06;
+  T.waterBowl.add(wbWater);
+  T.waterBowl.position.set(2.05, 0.1, 0.8);
+  T.waterBowl.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  T.scene.add(T.waterBowl);
+
+  // 🛁 Ванна
+  T.tub = new THREE.Group();
+  const tubMat = new THREE.MeshStandardMaterial({ color: 0xf7f3ff, roughness: 0.35, side: THREE.DoubleSide });
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.85, 0.75, 28, 1, true), tubMat);
+  shell.position.y = 0.375;
+  shell.castShadow = true;
+  T.tub.add(shell);
+  const tubBottom = new THREE.Mesh(new THREE.CircleGeometry(0.86, 28), mat(0xe4dcff, { roughness: 0.4 }));
+  tubBottom.rotation.x = -Math.PI / 2;
+  tubBottom.position.y = 0.03;
+  T.tub.add(tubBottom);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.06, 10, 32), mat(0xded0ff, { roughness: 0.3 }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.75;
+  T.tub.add(rim);
+  T.tubWater = new THREE.Mesh(
+    new THREE.CircleGeometry(0.9, 28),
+    new THREE.MeshStandardMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.72, roughness: 0.1, metalness: 0.2 })
+  );
+  T.tubWater.rotation.x = -Math.PI / 2;
+  T.tubWater.position.y = 0.6;
+  T.tub.add(T.tubWater);
+  T.tub.position.set(-2.6, 0, -0.6);
+  T.tub.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  T.scene.add(T.tub);
+
+  // 🧶 Клубок
   T.yarn = new THREE.Group();
   const yarnBall = new THREE.Mesh(
     new THREE.SphereGeometry(0.28, 16, 16),
@@ -803,6 +852,14 @@ function buildProps() {
   T.yarn.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
   T.yarn.visible = false;
   T.scene.add(T.yarn);
+}
+
+/* Подойти к точке и выполнить действие */
+function moveTo(x, z, cb) {
+  T.walkTarget = { x: x, z: z };
+  T.onArrive = cb;
+  T.busy = true;
+  T.arriveT = 0;
 }
 
 function emojiSprite(emoji, size) {
@@ -853,7 +910,7 @@ function updateParticles(dt) {
 function setExpression(name) {
   T.expression = name;
   const C = T.cat;
-  const eyeMap = { open: 'open', happy: 'happy', closed: 'closed', angry: 'angry', sad: 'open', meow: 'open', hiss: 'angry', eat: 'open' };
+  const eyeMap = { open: 'open', happy: 'happy', closed: 'closed', angry: 'angry', sad: 'open', meow: 'open', hiss: 'angry', eat: 'open', drink: 'open' };
   const vis = eyeMap[name] || 'open';
   ['open', 'happy', 'closed', 'angry'].forEach(function (k) {
     C.eyeL.getObjectByName(k).visible = (k === vis);
@@ -862,8 +919,9 @@ function setExpression(name) {
   C.browL.visible = C.browR.visible = (name === 'angry' || name === 'sad' || name === 'hiss');
   C.browL.rotation.z = (name === 'sad') ? -0.35 : 0.4;
   C.browR.rotation.z = (name === 'sad') ? 0.35 : -0.4;
-  C.mouthN.visible = (vis === 'open' || vis === 'closed') && name !== 'meow' && name !== 'hiss';
-  C.mouthO.visible = (name === 'meow' || name === 'hiss' || name === 'eat');
+  C.mouthN.visible = (vis === 'open' || vis === 'closed') && name !== 'meow' && name !== 'hiss' && name !== 'eat' && name !== 'drink';
+  C.mouthO.visible = (name === 'meow' || name === 'hiss' || name === 'eat' || name === 'drink');
+  C.mouthO.scale.set(1, 1.2, 0.6);
   C.mouthS.visible = (name === 'happy' || name === 'purr');
   if (name === 'angry' || name === 'hiss') {
     C.earL.rotation.z = 0.5;
@@ -993,26 +1051,52 @@ function animate() {
       break;
     }
     case 'eat': {
-      C.head.rotation.x = 0.55 + Math.sin(T.animT * 7) * 0.12;
-      if (Math.random() < dt * 2.5) {
-        spawnParticle('✨', new THREE.Vector3(1.6, 0.6, 0.8), {
-          vel: new THREE.Vector3(0, 0.7, 0), life: 0.8, size: 0.25
+      // Опустить голову к миске и жевать
+      const chomp = Math.sin(T.animT * 11);
+      C.head.position.y = 1.5 + Math.abs(chomp) * 0.07;
+      C.head.position.z = 0.85;
+      C.head.rotation.x = 1.0 + chomp * 0.1;
+      if (C.mouthO) C.mouthO.scale.set(1, 1.2 + Math.abs(chomp) * 0.9, 0.6);
+      if (T.foodMesh) T.foodMesh.visible = (T.animT < 2.2);
+      if (Math.random() < dt * 4) {
+        spawnParticle('✨', new THREE.Vector3(C.root.position.x, 0.55, C.root.position.z + 0.9), {
+          vel: new THREE.Vector3(0, 0.6, 0), life: 0.7, size: 0.22
         });
       }
-      if (T.animT > 2.4) setIdleFromGame();
+      if (T.animT > 2.6) { if (T.foodMesh) T.foodMesh.visible = false; setIdleFromGame(); }
+      break;
+    }
+    case 'drink': {
+      // Лакать воду из поилки
+      const lap = Math.sin(T.animT * 8);
+      C.head.position.y = 1.55 + Math.abs(lap) * 0.06;
+      C.head.position.z = 0.78;
+      C.head.rotation.x = 0.95 + lap * 0.06;
+      if (Math.random() < dt * 5) {
+        spawnParticle('💧', new THREE.Vector3(C.root.position.x + (Math.random() - 0.5) * 0.4, 0.6, C.root.position.z + 0.9), {
+          vel: new THREE.Vector3(0, 0.7, 0), life: 0.9, size: 0.25
+        });
+      }
+      if (T.animT > 2.0) setIdleFromGame();
       break;
     }
     case 'wash': {
+      // Купание в ванне
       C.head.rotation.z = Math.sin(T.animT * 10) * 0.15;
-      C.body.position.y = 0.95 + Math.abs(Math.sin(T.animT * 6)) * 0.05;
-      if (Math.random() < dt * 6) {
+      C.head.rotation.x = -0.1;
+      C.head.position.y = 2.05;
+      C.head.position.z = 0.25;
+      C.body.position.y = 0.95 + Math.abs(Math.sin(T.animT * 6)) * 0.06;
+      if (Math.random() < dt * 10) {
+        const r = 0.45 + Math.random() * 0.55;
+        const a = Math.random() * Math.PI * 2;
         spawnParticle('🫧', new THREE.Vector3(
-          (Math.random() - 0.5) * 1.4,
-          0.5 + Math.random() * 1.6,
-          (Math.random() - 0.5) * 1.2
-        ), { vel: new THREE.Vector3(0, 0.9, 0), life: 1.3, size: 0.35 });
+          C.root.position.x + Math.cos(a) * r,
+          0.5 + Math.random() * 1.3,
+          C.root.position.z + Math.sin(a) * r
+        ), { vel: new THREE.Vector3(0, 0.9, 0), life: 1.3, size: 0.32 });
       }
-      if (T.animT > 2.8) setIdleFromGame();
+      if (T.animT > 3.2) setIdleFromGame();
       break;
     }
     case 'play': {
@@ -1040,20 +1124,24 @@ function animate() {
         C.earL.rotation.z = -0.35 + tw;
         C.earR.rotation.z = 0.35 - tw;
       }
+      C.head.position.z = 0.25;
       if (T.walkTarget) {
         const dx = T.walkTarget.x - C.root.position.x;
         const dz = T.walkTarget.z - C.root.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.15) {
-          const speed = 1.1;
+        T.arriveT += dt;
+        if (dist > 0.15 && T.arriveT < 6) {
+          const speed = 1.5;
           C.root.position.x += (dx / dist) * speed * dt;
           C.root.position.z += (dz / dist) * speed * dt;
           C.root.rotation.y = Math.atan2(dx, dz);
           C.root.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
         } else {
           T.walkTarget = null;
+          C.root.position.y = 0;
+          if (T.onArrive) { const cb = T.onArrive; T.onArrive = null; cb(); }
         }
-      } else {
+      } else if (!T.busy) {
         T.nextWalk -= dt;
         if (T.nextWalk <= 0) {
           T.nextWalk = 4 + Math.random() * 5;
@@ -1074,8 +1162,9 @@ function setIdleFromGame() {
   T.anim = 'idle';
   T.animT = 0;
   T.cat.head.rotation.set(0, 0, 0);
-  T.cat.head.position.y = 2.05;
+  T.cat.head.position.set(0, 2.05, 0.25);
   T.cat.root.position.y = 0;
+  if (T.cat.mouthO) T.cat.mouthO.scale.set(1, 1.2, 0.6);
 }
 
 if (typeof window !== 'undefined') {
@@ -1088,5 +1177,6 @@ if (typeof window !== 'undefined') {
   window.setAccessory = setAccessory;
   window.applyAccessories = applyAccessories;
   window.buildRoom = buildRoom;
+  window.moveTo = moveTo;
 }
 
