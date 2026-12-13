@@ -1,0 +1,6 @@
+# Логи conda
+conda_*.log
+# Временные файлы
+_check.py
+__pycache__/
+*.pyc
