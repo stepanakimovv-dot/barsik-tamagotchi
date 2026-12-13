@@ -51,6 +51,13 @@ function load() {
       }
     }
   } catch (e) { /* первый запуск */ }
+  // 👑 Корона — базовый аксессуар: всегда в наличии и надета по умолчанию
+  if (!S.owned) S.owned = [];
+  if (!S.worn) S.worn = [];
+  if (S.owned.indexOf('crown') < 0) {
+    S.owned.push('crown');
+    S.worn.push('crown');
+  }
 }
 
 function save() {
@@ -354,6 +361,7 @@ function toggleSleep() {
 
 /* ===== Магазин аксессуаров ===== */
 const SHOP = [
+  { id: 'crown', ic: '👑', nm: 'Корона', price: 0 },
   { id: 'bow', ic: '🎀', nm: 'Бантик', price: 30 },
   { id: 'glasses', ic: '🕶️', nm: 'Очки', price: 60 },
   { id: 'scarf', ic: '🧣', nm: 'Шарфик', price: 80 },
@@ -405,7 +413,7 @@ function renderShop() {
         (worn ? '✓ Надето' : 'Надеть') + '</button>';
     }
     card.innerHTML = '<div class="ic">' + it.ic + '</div><div class="nm">' + it.nm +
-      '</div><div class="pr">' + it.price + ' 🪙</div>' + btn;
+      '</div><div class="pr">' + (it.price > 0 ? it.price + ' 🪙' : 'бесплатно') + '</div>' + btn;
     grid.appendChild(card);
   });
 }

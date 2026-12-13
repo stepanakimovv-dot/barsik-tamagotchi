@@ -334,7 +334,6 @@ function buildCat() {
   const pinkIn = mat(0xffb6c1);
   const dark = mat(0x3a3a3a, { roughness: 0.4 });
   const noseM = mat(0xd65a7a, { roughness: 0.4 });
-  const gold = mat(0xffd700, { metalness: 0.6, roughness: 0.3 });
   const white = mat(0xffffff, { roughness: 0.3 });
 
   const root = new THREE.Group();
@@ -412,19 +411,6 @@ function buildCat() {
   }
   C.earL = ear(-1);
   C.earR = ear(1);
-
-  C.crown = new THREE.Group();
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.12, 12), gold);
-  C.crown.add(band);
-  for (let i = 0; i < 5; i++) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 4), gold);
-    const a = (i / 5) * Math.PI * 2;
-    spike.position.set(Math.cos(a) * 0.26, 0.14, Math.sin(a) * 0.26);
-    C.crown.add(spike);
-  }
-  C.crown.position.set(0, 0.78, 0);
-  C.crown.rotation.x = -0.15;
-  C.head.add(C.crown);
 
   const dark2 = mat(0x3a3a3a, { roughness: 0.4 });
   const white2 = mat(0xffffff, { roughness: 0.3 });
@@ -530,6 +516,64 @@ function buildCat() {
 function buildAccessories() {
   const C = T.cat;
   C.acc = {};
+
+  // 👑 Корона — нарядная, с зубцами и самоцветами
+  const crown = new THREE.Group();
+  const goldRich = mat(0xffc93c, { metalness: 0.95, roughness: 0.15, emissive: 0x2a1e00, emissiveIntensity: 0.35 });
+  const goldBright = mat(0xffe07a, { metalness: 0.9, roughness: 0.2, emissive: 0x3a2a00, emissiveIntensity: 0.45 });
+  const gemRed = mat(0xd6182c, { metalness: 0.25, roughness: 0.15, emissive: 0x4a0008, emissiveIntensity: 0.5 });
+  const gemBlue = mat(0x2a6fd6, { metalness: 0.25, roughness: 0.15, emissive: 0x001a4a, emissiveIntensity: 0.5 });
+  const pearl = mat(0xfff8e6, { metalness: 0.35, roughness: 0.25 });
+
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.335, 0.15, 28), goldRich);
+  crown.add(band);
+  const rimBot = new THREE.Mesh(new THREE.TorusGeometry(0.333, 0.022, 10, 32), goldBright);
+  rimBot.rotation.x = Math.PI / 2;
+  rimBot.position.y = -0.075;
+  crown.add(rimBot);
+  const rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.02, 10, 32), goldBright);
+  rimTop.rotation.x = Math.PI / 2;
+  rimTop.position.y = 0.075;
+  crown.add(rimTop);
+
+  // Зубцы: 8 штук, чередующаяся высота, с жемчужинками
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const tall = (i % 2 === 0);
+    const h = tall ? 0.34 : 0.2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(tall ? 0.078 : 0.06, h, 4), goldRich);
+    spike.position.set(Math.cos(a) * 0.29, 0.075 + h / 2 - 0.02, Math.sin(a) * 0.29);
+    spike.rotation.y = Math.PI / 4;
+    crown.add(spike);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(tall ? 0.035 : 0.026, 10, 10), pearl);
+    tip.position.set(Math.cos(a) * 0.29, 0.075 + h - 0.02, Math.sin(a) * 0.29);
+    crown.add(tip);
+  }
+
+  // Самоцветы по ободу (чередование рубин/сапфир)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.045), (i % 2) ? gemBlue : gemRed);
+    gem.position.set(Math.cos(a) * 0.318, -0.01, Math.sin(a) * 0.318);
+    gem.scale.set(1, 1.35, 0.7);
+    crown.add(gem);
+  }
+
+  // Большой центральный рубин спереди в золотой оправе
+  const bigGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), gemRed);
+  bigGem.position.set(0, -0.006, 0.33);
+  bigGem.scale.set(1, 1.4, 0.6);
+  crown.add(bigGem);
+  const bigRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.017, 8, 22), goldBright);
+  bigRing.position.set(0, -0.006, 0.322);
+  bigRing.rotation.x = 0.1;
+  crown.add(bigRing);
+
+  crown.position.set(0, 0.8, -0.02);
+  crown.rotation.x = -0.12;
+  crown.visible = false;
+  C.head.add(crown);
+  C.acc.crown = crown;
 
   // 🎀 Бантик (на левом ухе)
   const bow = new THREE.Group();
@@ -704,17 +748,28 @@ function buildAccessories() {
 }
 
 function setAccessory(id, on) {
-  const a = T.cat.acc && T.cat.acc[id];
-  if (a) a.visible = !!on;
-  if (T.cat.crown) T.cat.crown.visible = true;
+  const C = T.cat;
+  if (!C.accWanted) C.accWanted = {};
+  C.accWanted[id] = !!on;
+  refreshAccessories();
 }
 
 function applyAccessories(list) {
   const C = T.cat;
+  C.accWanted = {};
   Object.keys(C.acc || {}).forEach(function (k) {
-    C.acc[k].visible = !!(list && list.indexOf(k) >= 0);
+    C.accWanted[k] = !!(list && list.indexOf(k) >= 0);
   });
-  if (C.crown) C.crown.visible = true; // корона всегда на месте
+  refreshAccessories();
+}
+
+function refreshAccessories() {
+  const C = T.cat;
+  Object.keys(C.acc || {}).forEach(function (k) {
+    C.acc[k].visible = !!C.accWanted[k];
+  });
+  // цилиндр полностью перекрывает корону
+  if (C.acc.tophat && C.acc.tophat.visible && C.acc.crown) C.acc.crown.visible = false;
 }
 
 function buildProps() {
