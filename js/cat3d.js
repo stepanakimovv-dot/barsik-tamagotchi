@@ -666,9 +666,10 @@ function buildAccessories() {
     tuft.scale.set(0.75, 1.15, 0.9);
     horn.add(tuft);
   });
-  // На лбу, наклон вперёд-вверх
-  horn.position.set(0, 0.5, 0.54);
-  horn.rotation.x = 0.22;
+  // На макушке, строго вверх
+  horn.position.set(0, 0.7, 0.06);
+  horn.rotation.x = 0;
+  horn.rotation.z = 0;
   horn.visible = false;
   C.head.add(horn);
   C.acc.horn = horn;
@@ -709,12 +710,23 @@ function buildAccessories() {
 function setAccessory(id, on) {
   const a = T.cat.acc && T.cat.acc[id];
   if (a) a.visible = !!on;
+  refreshHeadwear();
 }
 
 function applyAccessories(list) {
-  Object.keys(T.cat.acc || {}).forEach(function (k) {
-    setAccessory(k, list && list.indexOf(k) >= 0);
+  const C = T.cat;
+  Object.keys(C.acc || {}).forEach(function (k) {
+    C.acc[k].visible = !!(list && list.indexOf(k) >= 0);
   });
+  refreshHeadwear();
+}
+
+/* Корону и цилиндр прячем под рог, чтобы не пересекались */
+function refreshHeadwear() {
+  const C = T.cat;
+  const hornOn = C.acc && C.acc.horn && C.acc.horn.visible;
+  if (C.crown) C.crown.visible = !hornOn;
+  if (hornOn && C.acc && C.acc.tophat) C.acc.tophat.visible = false;
 }
 
 function buildProps() {
