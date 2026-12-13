@@ -616,9 +616,10 @@ function buildAccessories() {
   C.head.add(top);
   C.acc.tophat = top;
 
-  // 🦄 Рог единорога — витой, цельный, на лбу
+  // 🦄 Рог единорога — витой, радужный, на лбу
   function twistedHornGeometry(H, R, flutes, twist, segH, segA) {
-    const pos = [], idx = [];
+    const pos = [], idx = [], col = [];
+    const c = new THREE.Color();
     for (let i = 0; i <= segH; i++) {
       const u = i / segH;
       const y = u * H;
@@ -629,6 +630,9 @@ function buildAccessories() {
         const groove = 1 + 0.2 * Math.sin(a * flutes + rowTwist);
         const r = Math.max(0.0008, baseR * groove);
         pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+        const hue = ((j / segA) + u * 1.6) % 1;
+        c.setHSL(hue, 0.85, 0.62);
+        col.push(c.r, c.g, c.b);
       }
     }
     for (let i = 0; i < segH; i++) {
@@ -640,14 +644,15 @@ function buildAccessories() {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
   }
 
   const horn = new THREE.Group();
-  const ivory = mat(0xfff6e0, { metalness: 0.5, roughness: 0.2 });
-  const hornMesh = new THREE.Mesh(twistedHornGeometry(0.8, 0.14, 6, 9, 56, 28), ivory);
+  const rainbowMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.25 });
+  const hornMesh = new THREE.Mesh(twistedHornGeometry(0.8, 0.14, 6, 9, 56, 28), rainbowMat);
   hornMesh.castShadow = true;
   horn.add(hornMesh);
   // Золотое кольцо у основания рога
@@ -658,18 +663,9 @@ function buildAccessories() {
   baseRing.rotation.x = Math.PI / 2;
   baseRing.position.y = 0.04;
   horn.add(baseRing);
-  // Радужная грива — сзади, вдоль шеи
-  const rainbow = [0xff6b9d, 0xffb347, 0xffe066, 0x7ecfc0, 0x6a9fb5, 0xb39ddb];
-  rainbow.forEach(function (col, i) {
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.1 - i * 0.008, 10, 10), mat(col));
-    tuft.position.set(0, 0.42 - i * 0.07, -0.18 - i * 0.1);
-    tuft.scale.set(0.75, 1.15, 0.9);
-    horn.add(tuft);
-  });
-  // На макушке, строго вверх
-  horn.position.set(0, 0.7, 0.06);
-  horn.rotation.x = 0;
-  horn.rotation.z = 0;
+  // На лбу, наклон вперёд-вверх
+  horn.position.set(0, 0.5, 0.54);
+  horn.rotation.x = 0.22;
   horn.visible = false;
   C.head.add(horn);
   C.acc.horn = horn;
@@ -710,7 +706,7 @@ function buildAccessories() {
 function setAccessory(id, on) {
   const a = T.cat.acc && T.cat.acc[id];
   if (a) a.visible = !!on;
-  refreshHeadwear();
+  if (T.cat.crown) T.cat.crown.visible = true;
 }
 
 function applyAccessories(list) {
@@ -718,15 +714,7 @@ function applyAccessories(list) {
   Object.keys(C.acc || {}).forEach(function (k) {
     C.acc[k].visible = !!(list && list.indexOf(k) >= 0);
   });
-  refreshHeadwear();
-}
-
-/* Корону и цилиндр прячем под рог, чтобы не пересекались */
-function refreshHeadwear() {
-  const C = T.cat;
-  const hornOn = C.acc && C.acc.horn && C.acc.horn.visible;
-  if (C.crown) C.crown.visible = !hornOn;
-  if (hornOn && C.acc && C.acc.tophat) C.acc.tophat.visible = false;
+  if (C.crown) C.crown.visible = true; // корона всегда на месте
 }
 
 function buildProps() {
