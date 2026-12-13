@@ -2,5 +2,9 @@
 conda_*.log
 # Временные файлы
 _check.py
+_threecheck.py
+_commitmsg.txt
+_*.py
+_*.txt
 __pycache__/
 *.pyc
