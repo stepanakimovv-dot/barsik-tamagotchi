@@ -1,0 +1,513 @@
+/* ===== tamagotchi.js — жизнь, забота, сохранение, микрофон, мини-игра ===== */
+'use strict';
+
+const KEY = 'barsik_tamagotchi_v1';
+
+const S = {
+  hunger: 80, mood: 80, energy: 80, clean: 80,
+  care: 0, born: Date.now(), last: Date.now(),
+  sleeping: false, games: 0, fish: 0,
+  achievements: []
+};
+
+const FRIENDS = [
+  { need: 0, name: 'Знакомство' },
+  { need: 50, name: 'Дружба' },
+  { need: 200, name: 'Лучший друг' },
+  { need: 500, name: 'Родственная душа 💖' }
+];
+
+const ACH = {
+  first_fish: { icon: '🐟', text: 'Первая рыбка!' },
+  games_10: { icon: '🎾', text: '10 игр вместе!' },
+  week: { icon: '📅', text: 'Неделя вместе!' },
+  clean: { icon: '🫧', text: 'Чистюля — чистота 100!' },
+  friend_2: { icon: '🌟', text: 'Вы стали лучшими друзьями!' },
+  soul: { icon: '💖', text: 'Родственная душа!' }
+};
+
+function $(id) { return document.getElementById(id); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      Object.assign(S, d);
+      S.sleeping = false;
+      // Офлайн-жизнь (мягкая — котик не «умирает»)
+      const mins = Math.max(0, (Date.now() - (d.last || Date.now())) / 60000);
+      if (mins > 1) {
+        S.hunger = clamp(S.hunger - mins * 1.4, 15, 100);
+        S.mood = clamp(S.mood - mins * 1.0, 15, 100);
+        S.energy = clamp(S.energy - mins * 0.7, 15, 100);
+        S.clean = clamp(S.clean - mins * 0.6, 15, 100);
+        setTimeout(function () {
+          thought('С возвращением! Я скучал… 🥺');
+        }, 800);
+      }
+    }
+  } catch (e) { /* первый запуск */ }
+}
+
+function save() {
+  S.last = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+function ageDays() {
+  return Math.floor((Date.now() - S.born) / 86400000);
+}
+
+function friendIdx() {
+  let i = 0;
+  for (let k = 0; k < FRIENDS.length; k++) if (S.care >= FRIENDS[k].need) i = k;
+  return i;
+}
+
+function updateUI() {
+  const map = [
+    ['Hunger', S.hunger], ['Mood', S.mood], ['Energy', S.energy], ['Clean', S.clean]
+  ];
+  map.forEach(function (p) {
+    const v = Math.round(p[1]);
+    $('val' + p[0]).textContent = v + '%';
+    $('fill' + p[0]).style.width = v + '%';
+    $('fill' + p[0]).classList.toggle('low', v < 30);
+  });
+  $('ageLabel').textContent = 'возраст: ' + ageDays() + ' дн.';
+  $('careLabel').textContent = 'очков заботы: ' + S.care;
+  const fi = friendIdx();
+  $('friendName').textContent = FRIENDS[fi].name;
+  const nxt = FRIENDS[fi + 1];
+  const pct = nxt ? clamp((S.care - FRIENDS[fi].need) / (nxt.need - FRIENDS[fi].need) * 100, 0, 100) : 100;
+  $('friendFill').style.width = pct + '%';
+}
+
+function addCare(n) {
+  const before = friendIdx();
+  S.care += n;
+  const after = friendIdx();
+  if (after > before) {
+    toast('🎉 Новый уровень дружбы: ' + FRIENDS[after].name);
+    if (FRIENDS[after].name.indexOf('Лучший') >= 0) unlock('friend_2');
+    if (FRIENDS[after].name.indexOf('Родственная') >= 0) unlock('soul');
+  }
+}
+
+function unlock(id) {
+  if (S.achievements.indexOf(id) >= 0) return;
+  S.achievements.push(id);
+  const a = ACH[id];
+  if (a) toast(a.icon + ' Достижение: ' + a.text);
+  save();
+}
+
+let thoughtTimer = null;
+function thought(text) {
+  const el = $('thought');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(thoughtTimer);
+  thoughtTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+}
+
+function toast(text) {
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast glass';
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(function () { el.remove(); }, 3800);
+}
+
+/* ===== Звуки котика (Web Audio) ===== */
+const snd = { ctx: null, on: true, last: 0 };
+
+function ensureCtx() {
+  if (!snd.ctx) snd.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (snd.ctx.state === 'suspended') snd.ctx.resume();
+  return snd.ctx;
+}
+
+function playMeow() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(420, t);
+  osc.frequency.exponentialRampToValueAtTime(720, t + 0.12);
+  osc.frequency.exponentialRampToValueAtTime(340, t + 0.38);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t); osc.stop(t + 0.45);
+}
+
+function playPurr() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const osc = ctx.createOscillator(), lfo = ctx.createOscillator();
+  const lg = ctx.createGain(), g = ctx.createGain();
+  osc.type = 'triangle'; osc.frequency.value = 52;
+  lfo.frequency.value = 22; lg.gain.value = 0.06;
+  lfo.connect(lg).connect(g.gain);
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.linearRampToValueAtTime(0.0001, t + 1.2);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t); lfo.start(t);
+  osc.stop(t + 1.25); lfo.stop(t + 1.25);
+}
+
+function playHiss() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 0.4);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.1, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  src.connect(hp).connect(g).connect(ctx.destination);
+  src.start(t);
+}
+
+function playPop() {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(500, t);
+  osc.frequency.exponentialRampToValueAtTime(900, t + 0.08);
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t); osc.stop(t + 0.15);
+}
+
+function canAct() {
+  if (S.sleeping) { thought('Тсс… я сплю 💤'); return false; }
+  if (T.anim === 'eat' || T.anim === 'wash' || T.anim === 'meow' || T.anim === 'hiss') return false;
+  return true;
+}
+
+/* ===== Действия ===== */
+function toggleFood() {
+  if (S.sleeping) { thought('Тсс… я сплю 💤'); return; }
+  $('foodMenu').classList.toggle('open');
+}
+
+const FOODS = {
+  fish: { add: 30, mood: 8, emoji: '🐟', say: 'Ням-ням! Вкусная рыбка! 😻' },
+  milk: { add: 15, mood: 4, emoji: '🥛', say: 'Молочко… как приятно! 😻' },
+  candy: { add: 10, mood: 12, emoji: '🍬', say: 'Лакомство! Люблю тебя! 😻' }
+};
+
+function feed(kind) {
+  if (!canAct()) return;
+  const f = FOODS[kind];
+  if (!f) return;
+  if (S.hunger >= 98) { thought('Я не голоден, спасибо! 🐱'); return; }
+  $('foodMenu').classList.remove('open');
+  S.hunger = clamp(S.hunger + f.add, 0, 100);
+  S.mood = clamp(S.mood + f.mood, 0, 100);
+  addCare(5);
+  setAnim('eat');
+  setExpression('happy');
+  thought(f.say);
+  playMeow();
+  spawnParticle(f.emoji, new THREE.Vector3(1.6, 0.8, 0.8), { vel: new THREE.Vector3(0, 0.5, 0), life: 1.5, size: 0.5 });
+  if (kind === 'fish') { S.fish++; unlock('first_fish'); }
+  updateUI();
+  save();
+}
+
+/* Мини-игра: лови клубок */
+let playLeft = 0, playCaught = 0, playTimer = null;
+
+function startPlay() {
+  if (!canAct()) return;
+  if (S.energy < 15) { thought('Я слишком устал… дай поспать 💤'); setAnim('sad'); setExpression('sad'); return; }
+  playLeft = 20;
+  playCaught = 0;
+  T.yarn.visible = true;
+  T.yarnActive = true;
+  T.yarn.position.set(-1.5, 0.28, 1.0);
+  T.yarnVel.set(1.2, 0.8);
+  setAnim('play');
+  setExpression('happy');
+  thought('Лови клубок! Кликай по нему! 🧶');
+  $('btnPlay').disabled = true;
+  playTimer = setInterval(function () {
+    playLeft--;
+    if (playLeft <= 0) endPlay();
+  }, 1000);
+}
+
+function onYarnClicked() {
+  if (!T.yarnActive) return;
+  playCaught++;
+  playPop();
+  spawnParticle('💖', T.yarn.position.clone().add(new THREE.Vector3(0, 0.4, 0)), { life: 1, size: 0.4 });
+  // Котик прыгает к клубку
+  setAnim('play');
+  T.animT = 0;
+  thought(['Хватай! 🐾', 'Мур! Ещё! 🧶', 'Попался! 😻', 'Быстрее! 🎉'][playCaught % 4]);
+  if (playCaught >= 5) { endPlay(true); return; }
+}
+
+function endPlay(win) {
+  clearInterval(playTimer);
+  T.yarnActive = false;
+  T.yarn.visible = false;
+  $('btnPlay').disabled = false;
+  S.games++;
+  S.energy = clamp(S.energy - 12, 0, 100);
+  S.mood = clamp(S.mood + (win ? 18 : 8 + playCaught * 2), 0, 100);
+  S.hunger = clamp(S.hunger - 4, 0, 100);
+  addCare(win ? 15 : 5 + playCaught);
+  if (S.games >= 10) unlock('games_10');
+  setAnim(win ? 'meow' : 'idle');
+  setExpression(win ? 'happy' : 'open');
+  thought(win ? 'Ура! Мы поймали все клубочки! 😻🎉' : 'Ещё поиграем? 🧶');
+  playMeow();
+  updateUI();
+  save();
+}
+T.onYarnClick = onYarnClicked;
+
+/* Погладить */
+function petCat(n) {
+  if (!canAct()) return;
+  S.mood = clamp(S.mood + 6 * n, 0, 100);
+  addCare(3);
+  setAnim('purr');
+  setExpression('happy');
+  playPurr();
+  thought(['Мур-мур-мур… 😻', 'Как приятно! 💖', 'Ещё-ещё! 🥰', 'Ты лучший! 💗'][Math.floor(Math.random() * 4)]);
+  for (let i = 0; i < 3; i++) {
+    spawnParticle('💖', new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.4 + i * 0.2, 0.5), {
+      vel: new THREE.Vector3(0, 0.7, 0), life: 1.3, size: 0.35
+    });
+  }
+  clearTimeout(petCat._t);
+  petCat._t = setTimeout(function () {
+    if (T.anim === 'purr') { setAnim('idle'); setExpression('open'); }
+  }, 2500);
+  updateUI();
+  save();
+}
+
+/* Помыть */
+function washCat() {
+  if (!canAct()) return;
+  S.clean = clamp(S.clean + 40, 0, 100);
+  S.mood = clamp(S.mood - 4, 0, 100); // сначала не очень
+  addCare(6);
+  setAnim('wash');
+  setExpression('angry');
+  playHiss();
+  thought('Мяу! Только не вода! 😾');
+  if (S.clean >= 100) unlock('clean');
+  setTimeout(function () {
+    setExpression('happy');
+    S.mood = clamp(S.mood + 10, 0, 100);
+    thought('Хотя теперь я чистый и красивый! 😻✨');
+    updateUI();
+    save();
+  }, 2200);
+  updateUI();
+  save();
+}
+
+/* Сон */
+function toggleSleep() {
+  S.sleeping = !S.sleeping;
+  const btn = $('btnSleep');
+  if (S.sleeping) {
+    setAnim('sleep');
+    setExpression('closed');
+    $('nightVeil').classList.add('on');
+    btn.classList.add('sleeping');
+    btn.textContent = '☀️ Разбудить';
+    thought('Спокойной ночи… 💤');
+    ['btnFeed', 'btnPlay', 'btnPet', 'btnWash'].forEach(function (id) { $(id).disabled = true; });
+  } else {
+    setAnim('idle');
+    setExpression('open');
+    $('nightVeil').classList.remove('on');
+    btn.classList.remove('sleeping');
+    btn.textContent = '💤 Спать';
+    thought('Доброе утро! Мяу! ☀️');
+    playMeow();
+    ['btnFeed', 'btnPlay', 'btnPet', 'btnWash'].forEach(function (id) { $(id).disabled = false; });
+  }
+  save();
+}
+
+/* ===== Микрофон: погладить голосом ===== */
+const mic = { on: false, analyser: null, stream: null, timeData: null, freqData: null, raf: null };
+
+function toggleMic(ev) {
+  if (ev) ev.stopPropagation();
+  const btn = $('btnMic'), st = $('micStatus');
+  if (mic.on) {
+    stopMic();
+    btn.textContent = '🎤 Голос';
+    btn.classList.remove('listening');
+    st.textContent = '🎤 Голос: выключен';
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  }).then(function (stream) {
+    mic.stream = stream;
+    const ctx = ensureCtx();
+    const src = ctx.createMediaStreamSource(stream);
+    const an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    an.smoothingTimeConstant = 0.45;
+    src.connect(an);
+    mic.analyser = an;
+    mic.timeData = new Float32Array(an.fftSize);
+    mic.freqData = new Uint8Array(an.frequencyBinCount);
+    mic.on = true;
+    btn.textContent = '🎤 Слушаю…';
+    btn.classList.add('listening');
+    st.textContent = '🎤 Погуди — котик замурчит!';
+    thought('Я слышу тебя! Погуди низко 😻');
+    micLoop();
+  }).catch(function () {
+    st.textContent = '❌ Нет доступа к микрофону';
+  });
+}
+
+function stopMic() {
+  mic.on = false;
+  if (mic.raf) cancelAnimationFrame(mic.raf);
+  if (mic.stream) { mic.stream.getTracks().forEach(function (t) { t.stop(); }); mic.stream = null; }
+  mic.analyser = null;
+}
+
+function bandAvg(fd, sr, fft, f1, f2) {
+  const hz = sr / fft;
+  const i1 = Math.max(1, Math.floor(f1 / hz));
+  const i2 = Math.min(fd.length - 1, Math.ceil(f2 / hz));
+  let s = 0, n = 0;
+  for (let i = i1; i <= i2; i++) { s += fd[i]; n++; }
+  return n ? s / n : 0;
+}
+
+function micLoop() {
+  if (!mic.on) return;
+  mic.raf = requestAnimationFrame(micLoop);
+  const an = mic.analyser;
+  an.getFloatTimeDomainData(mic.timeData);
+  an.getByteFrequencyData(mic.freqData);
+  let sum = 0;
+  for (let i = 0; i < mic.timeData.length; i++) sum += mic.timeData[i] * mic.timeData[i];
+  const rms = Math.sqrt(sum / mic.timeData.length);
+  if (rms < 0.015) {
+    if (T.anim === 'purr' && Math.random() < 0.02) { setAnim('idle'); setExpression('open'); }
+    return;
+  }
+  const low = bandAvg(mic.freqData, snd.ctx.sampleRate, an.fftSize, 70, 250);
+  const mid = bandAvg(mic.freqData, snd.ctx.sampleRate, an.fftSize, 250, 900);
+  const high = bandAvg(mic.freqData, snd.ctx.sampleRate, an.fftSize, 900, 4000);
+  if (S.sleeping) {
+    if (rms > 0.12) { toggleSleep(); thought('Мяу! Кто разбудил? 😾'); playHiss(); }
+    return;
+  }
+  if (rms > 0.16 || (high > mid * 1.3 && rms > 0.05)) {
+    if (T.anim !== 'hiss') { setAnim('hiss'); setExpression('angry'); playHiss(); }
+  } else if (low > mid * 1.12) {
+    if (T.anim !== 'purr') {
+      setAnim('purr'); setExpression('happy'); playPurr();
+      S.mood = clamp(S.mood + 4, 0, 100);
+      addCare(2);
+      updateUI();
+    }
+  } else {
+    if (T.anim !== 'meow') { setAnim('meow'); setExpression('meow'); playMeow(); }
+  }
+}
+
+/* ===== Жизнь: затухание шкал и сигналы ===== */
+function tick() {
+  if (!S.sleeping) {
+    S.hunger = clamp(S.hunger - 0.18, 0, 100);
+    S.clean = clamp(S.clean - 0.12, 0, 100);
+    S.energy = clamp(S.energy - 0.08, 0, 100);
+    let moodDrop = 0.1;
+    if (S.hunger < 30) moodDrop += 0.25;
+    if (S.clean < 25) moodDrop += 0.15;
+    if (S.energy < 20) moodDrop += 0.1;
+    S.mood = clamp(S.mood - moodDrop, 0, 100);
+  } else {
+    S.energy = clamp(S.energy + 1.2, 0, 100);
+    S.hunger = clamp(S.hunger - 0.1, 0, 100);
+    if (S.energy >= 100) {
+      toggleSleep();
+      thought('Я выспался! Мур! ☀️');
+    }
+  }
+  autoSignals();
+  updateUI();
+  save();
+}
+
+function autoSignals() {
+  if (S.sleeping) return;
+  if (S.hunger < 25) {
+    thought('Мяу… я голодный! Покорми 🐟');
+    setAnim('sad'); setExpression('sad');
+  } else if (S.clean < 20) {
+    thought('Я испачкался… помой меня 🛁');
+    setExpression('sad');
+  } else if (S.energy < 15) {
+    thought('Так устал… уложи спать 💤');
+    setAnim('sad'); setExpression('sad');
+  } else if (S.mood < 25) {
+    thought('Мне грустно… погладь или поиграй 🥺');
+    setAnim('sad'); setExpression('sad');
+  } else if (S.hunger < 45 && Math.random() < 0.3) {
+    thought('Хочу кушать… 🐟');
+  } else if (S.mood > 80 && T.anim === 'idle') {
+    if (Math.random() < 0.15) {
+      setAnim('meow'); setExpression('happy'); playMeow();
+      thought('Мяу-мяу! Я счастлив! 😻');
+    }
+  }
+}
+
+/* Клик по котику = погладить */
+T.onCatClick = function () { petCat(1); };
+
+/* Экспорт для onclick в HTML */
+window.toggleFood = toggleFood;
+window.feed = feed;
+window.startPlay = startPlay;
+window.petCat = petCat;
+window.washCat = washCat;
+window.toggleSleep = toggleSleep;
+window.toggleMic = toggleMic;
+
+/* Запуск */
+load();
+if (ageDays() >= 7) unlock('week');
+init3D($('scene'));
+setExpression('open');
+updateUI();
+setInterval(tick, 4000);
+setInterval(save, 10000);
+window.addEventListener('beforeunload', function () { save(); stopMic(); });
+
+// Приветствие
+setTimeout(function () {
+  if (S.care === 0) {
+    thought('Привет! Я Барсик! Позаботься обо мне 🐱💖');
+  } else {
+    thought('Мур! С возвращением! 😻');
+  }
+}, 600);

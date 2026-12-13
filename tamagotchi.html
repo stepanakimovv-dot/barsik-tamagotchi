@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тамагочи Барсик 🐱📟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #ff69b4, #ff1493);
+    color: #4a3a3a;
+    user-select: none;
+  }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+  .glass {
+    background: rgba(255,255,255,0.78);
+    backdrop-filter: blur(8px);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  }
+  #topbar {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; flex-wrap: wrap; pointer-events: none; z-index: 10;
+  }
+  #topbar > * { pointer-events: auto; }
+  #catTitle { padding: 10px 18px; }
+  #catTitle h1 { font-size: 1.3rem; color: #6a0dad; }
+  #catTitle .sub { font-size: 0.8rem; color: #8a5a6a; }
+  #backLink {
+    padding: 10px 16px; text-decoration: none; color: #d65a7a;
+    font-weight: bold; font-size: 0.9rem;
+  }
+  #backLink:hover { color: #c44a69; }
+  #stats {
+    position: fixed; top: 80px; left: 12px; width: 210px;
+    padding: 14px; z-index: 10;
+  }
+  .stat { margin-bottom: 10px; }
+  .stat:last-child { margin-bottom: 0; }
+  .stat .row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 3px; }
+  .bar { height: 12px; background: #f3e0e4; border-radius: 6px; overflow: hidden; }
+  .fill { height: 100%; width: 50%; border-radius: 6px; transition: width 0.4s, background 0.4s; }
+  #fillHunger { background: linear-gradient(90deg, #ffb347, #ff7e47); }
+  #fillMood   { background: linear-gradient(90deg, #ff8fab, #ff1493); }
+  #fillEnergy { background: linear-gradient(90deg, #6a9fb5, #4a7a9b); }
+  #fillClean  { background: linear-gradient(90deg, #7ecfc0, #4aa896); }
+  .fill.low { background: linear-gradient(90deg, #ff6b6b, #c0392b) !important; }
+  #friend {
+    margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e8c8d0;
+    font-size: 0.8rem; color: #8a3a4a;
+  }
+  #friend .fname { font-weight: bold; color: #6a0dad; }
+  #friendBar { margin-top: 4px; height: 8px; background: #f3e0e4; border-radius: 4px; overflow: hidden; }
+  #friendFill { height: 100%; background: linear-gradient(90deg, #d65a7a, #6a0dad); transition: width 0.5s; }
+  #actions {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    padding: 10px 14px; z-index: 10; max-width: 96vw;
+  }
+  #actions button {
+    padding: 10px 14px; border: none; border-radius: 14px;
+    background: #d65a7a; color: white; font-size: 0.95rem; cursor: pointer;
+    transition: transform 0.15s, background 0.2s; font-family: inherit;
+  }
+  #actions button:hover { background: #c44a69; transform: translateY(-2px); }
+  #actions button:active { transform: scale(0.95); }
+  #actions button:disabled { background: #c5b0b6; cursor: not-allowed; transform: none; }
+  #actions button.listening { background: #6a9fb5 !important; }
+  #actions button.sleeping { background: #4a6a8a !important; }
+  #foodMenu {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 8px; padding: 10px; z-index: 11;
+  }
+  #foodMenu.open { display: flex; }
+  #foodMenu button {
+    padding: 8px 12px; border: 2px solid #d65a7a; border-radius: 12px;
+    background: white; cursor: pointer; font-size: 0.85rem; font-family: inherit;
+  }
+  #foodMenu button:hover { background: #ffe5ec; }
+  #thought {
+    position: fixed; top: 90px; left: 50%; transform: translateX(-50%);
+    padding: 10px 18px; font-size: 1.05rem; color: #8a3a4a; font-weight: bold;
+    opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 9;
+    max-width: 80vw; text-align: center;
+  }
+  #thought.show { opacity: 1; }
+  #toasts {
+    position: fixed; top: 80px; right: 12px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .toast {
+    padding: 10px 16px; font-size: 0.9rem; color: #6a0dad; font-weight: bold;
+    animation: toastIn 0.4s ease-out, toastOut 0.4s ease-in 3.2s forwards;
+    max-width: 260px;
+  }
+  @keyframes toastIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes toastOut { to { transform: translateX(40px); opacity: 0; } }
+  #hint {
+    position: fixed; bottom: 14px; left: 12px; padding: 8px 12px;
+    font-size: 0.75rem; color: #7a5a5a; z-index: 10; max-width: 200px;
+  }
+  #micStatus { font-size: 0.75rem; color: #6a0dad; margin-top: 4px; }
+  #nightVeil {
+    position: fixed; inset: 0; background: rgba(20,10,40,0.55);
+    opacity: 0; pointer-events: none; transition: opacity 1s; z-index: 5;
+  }
+  #nightVeil.on { opacity: 1; }
+  @media (max-width: 640px) {
+    #stats { width: 160px; top: 70px; padding: 10px; }
+    #hint { display: none; }
+    #actions button { padding: 8px 10px; font-size: 0.85rem; }
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="nightVeil"></div>
+<header id="topbar">
+  <div class="glass" id="catTitle">
+    <h1>🐱 <span id="catName">Барсик</span></h1>
+    <div class="sub">
+      <span id="ageLabel">возраст: 0 дней</span> •
+      <span id="careLabel">очков заботы: 0</span>
+    </div>
+  </div>
+  <a class="glass" id="backLink" href="index.html">← Галерея котиков</a>
+</header>
+<aside class="glass" id="stats">
+  <div class="stat">
+    <div class="row"><span>🍖 Сытость</span><span id="valHunger">80%</span></div>
+    <div class="bar"><div class="fill" id="fillHunger"></div></div>
+  </div>
+  <div class="stat">
+    <div class="row"><span>😸 Настроение</span><span id="valMood">80%</span></div>
+    <div class="bar"><div class="fill" id="fillMood"></div></div>
+  </div>
+  <div class="stat">
+    <div class="row"><span>⚡ Энергия</span><span id="valEnergy">80%</span></div>
+    <div class="bar"><div class="fill" id="fillEnergy"></div></div>
+  </div>
+  <div class="stat">
+    <div class="row"><span>🧼 Чистота</span><span id="valClean">80%</span></div>
+    <div class="bar"><div class="fill" id="fillClean"></div></div>
+  </div>
+  <div id="friend">
+    <div class="fname" id="friendName">Знакомство</div>
+    <div id="friendBar"><div id="friendFill"></div></div>
+  </div>
+</aside>
+<div class="glass" id="thought"></div>
+<div id="toasts"></div>
+<div class="glass" id="foodMenu">
+  <button onclick="feed('fish')">🐟 Рыбка +30</button>
+  <button onclick="feed('milk')">🥛 Молоко +15</button>
+  <button onclick="feed('candy')">🍬 Лакомство +10</button>
+</div>
+<nav class="glass" id="actions">
+  <button id="btnFeed" onclick="toggleFood()">🍖 Покормить</button>
+  <button id="btnPlay" onclick="startPlay()">🎾 Поиграть</button>
+  <button id="btnPet" onclick="petCat(1)">🤚 Погладить</button>
+  <button id="btnWash" onclick="washCat()">🛁 Помыть</button>
+  <button id="btnSleep" onclick="toggleSleep()">💤 Спать</button>
+  <button id="btnMic" onclick="toggleMic(event)">🎤 Голос</button>
+</nav>
+<div class="glass" id="hint">
+  Крути мышкой сцену, зум колёсиком.<br>
+  Кликай по котику — гладишь!<br>
+  <div id="micStatus">🎤 Голос: выключен</div>
+</div>
+<script src="lib/three.min.js"></script>
+<script src="js/cat3d.js"></script>
+<script src="js/tamagotchi.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,592 @@
+/* ===== cat3d.js — 3D сцена и котик Барсик (Three.js) ===== */
+'use strict';
+
+const T = {
+  scene: null, camera: null, renderer: null, clock: new THREE.Clock(),
+  cat: {}, yarn: null, bowl: null, foodMesh: null,
+  particles: [],
+  anim: 'idle', animT: 0, expression: 'open',
+  camTheta: 0.5, camPhi: 1.15, camR: 7.5,
+  camTarget: new THREE.Vector3(0, 1.4, 0),
+  raycaster: new THREE.Raycaster(),
+  pointer: new THREE.Vector2(),
+  onCatClick: null, onYarnClick: null,
+  yarnVel: new THREE.Vector2(), yarnActive: false,
+  dragging: false, lastX: 0, lastY: 0,
+  walkTarget: null, nextWalk: 2,
+  blinkT: 3, tailT: 0
+};
+
+function init3D(container) {
+  T.scene = new THREE.Scene();
+  T.scene.background = new THREE.Color(0xffc1d9);
+  T.scene.fog = new THREE.Fog(0xffc1d9, 10, 22);
+
+  T.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  updateCamera();
+
+  T.renderer = new THREE.WebGLRenderer({ antialias: true });
+  T.renderer.setSize(container.clientWidth, container.clientHeight);
+  T.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  T.renderer.shadowMap.enabled = true;
+  T.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(T.renderer.domElement);
+
+  const amb = new THREE.AmbientLight(0xfff0f5, 0.65);
+  T.scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+  sun.position.set(5, 9, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
+  sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -8;
+  T.scene.add(sun);
+  const pink = new THREE.PointLight(0xff8fab, 0.5, 15);
+  pink.position.set(-4, 3, -4);
+  T.scene.add(pink);
+
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(9, 48),
+    new THREE.MeshStandardMaterial({ color: 0xffe5ec, roughness: 0.9 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  T.scene.add(floor);
+
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(2.6, 40),
+    new THREE.MeshStandardMaterial({ color: 0xd65a7a, roughness: 0.95 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.01;
+  rug.receiveShadow = true;
+  T.scene.add(rug);
+
+  buildCat();
+  buildProps();
+
+  bindControls(container);
+  window.addEventListener('resize', () => {
+    T.camera.aspect = container.clientWidth / container.clientHeight;
+    T.camera.updateProjectionMatrix();
+    T.renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  T.clock.start();
+  animate();
+}
+
+function updateCamera() {
+  const s = Math.sin(T.camPhi), c = Math.cos(T.camPhi);
+  T.camera.position.set(
+    T.camTarget.x + T.camR * s * Math.sin(T.camTheta),
+    T.camTarget.y + T.camR * c,
+    T.camTarget.z + T.camR * s * Math.cos(T.camTheta)
+  );
+  T.camera.lookAt(T.camTarget);
+}
+
+function mat(color, opts) {
+  return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.75, metalness: 0.05 }, opts || {}));
+}
+
+function bindControls(el) {
+  let down = false, lx = 0, ly = 0;
+  el.addEventListener('pointerdown', function (e) {
+    down = true; lx = e.clientX; ly = e.clientY;
+    pickAt(e);
+  });
+  el.addEventListener('pointermove', function (e) {
+    if (!down) return;
+    T.camTheta -= (e.clientX - lx) * 0.008;
+    T.camPhi = THREE.MathUtils.clamp(T.camPhi - (e.clientY - ly) * 0.006, 0.35, 1.45);
+    lx = e.clientX; ly = e.clientY;
+    updateCamera();
+  });
+  window.addEventListener('pointerup', function () { down = false; });
+  el.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    T.camR = THREE.MathUtils.clamp(T.camR + e.deltaY * 0.004, 3.5, 14);
+    updateCamera();
+  }, { passive: false });
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+}
+
+function pickAt(e) {
+  const rect = T.renderer.domElement.getBoundingClientRect();
+  T.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  T.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  T.raycaster.setFromCamera(T.pointer, T.camera);
+  const targets = [T.cat.root];
+  if (T.yarn) targets.push(T.yarn);
+  const hits = T.raycaster.intersectObjects(targets, true);
+  if (!hits.length) return;
+  let obj = hits[0].object;
+  while (obj) {
+    if (obj === T.cat.root) { if (T.onCatClick) T.onCatClick(); return; }
+    if (obj === T.yarn) { if (T.onYarnClick) T.onYarnClick(); return; }
+    obj = obj.parent;
+  }
+}
+
+function buildCat() {
+  const fur = mat(0xf8d7da);
+  const cream = mat(0xfdeef0);
+  const pinkIn = mat(0xffb6c1);
+  const dark = mat(0x3a3a3a, { roughness: 0.4 });
+  const noseM = mat(0xd65a7a, { roughness: 0.4 });
+  const gold = mat(0xffd700, { metalness: 0.6, roughness: 0.3 });
+  const white = mat(0xffffff, { roughness: 0.3 });
+
+  const root = new THREE.Group();
+  T.scene.add(root);
+  const C = T.cat;
+  C.root = root;
+
+  const bodyGeo = new THREE.SphereGeometry(0.85, 28, 28);
+  bodyGeo.scale(1, 0.9, 1.15);
+  C.body = new THREE.Mesh(bodyGeo, fur);
+  C.body.position.y = 0.95;
+  C.body.castShadow = true;
+  root.add(C.body);
+
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 20), cream);
+  belly.position.set(0, 0.85, 0.45);
+  belly.scale.set(1, 0.85, 0.7);
+  root.add(belly);
+
+  function paw(x, z) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), fur);
+    p.position.set(x, 0.22, z);
+    p.scale.set(1, 0.8, 1.2);
+    p.castShadow = true;
+    root.add(p);
+    return p;
+  }
+  C.pawFL = paw(-0.42, 0.75);
+  C.pawFR = paw(0.42, 0.75);
+  C.pawBL = paw(-0.45, -0.35);
+  C.pawBR = paw(0.45, -0.35);
+
+  C.tail = new THREE.Group();
+  C.tail.position.set(0, 1.0, -0.95);
+  const tailCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.5, 0.4, -0.5),
+    new THREE.Vector3(0.2, 0.9, -0.7)
+  );
+  const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.13, 8, false), fur);
+  tailMesh.castShadow = true;
+  C.tail.add(tailMesh);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), cream);
+  tip.position.copy(tailCurve.getPoint(1));
+  C.tail.add(tip);
+  root.add(C.tail);
+
+  C.head = new THREE.Group();
+  C.head.position.set(0, 2.05, 0.25);
+  root.add(C.head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.78, 28, 28), fur);
+  skull.scale.set(1.05, 0.95, 0.95);
+  skull.castShadow = true;
+  C.head.add(skull);
+
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 18), cream);
+  muzzle.position.set(0, -0.18, 0.55);
+  muzzle.scale.set(1.2, 0.8, 0.8);
+  C.head.add(muzzle);
+
+  function ear(side) {
+    const g = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.45, 4), fur);
+    outer.rotation.y = Math.PI / 4;
+    outer.castShadow = true;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 4), pinkIn);
+    inner.rotation.y = Math.PI / 4;
+    inner.position.set(0, -0.05, 0.06);
+    g.add(outer);
+    g.add(inner);
+    g.position.set(0.42 * side, 0.62, -0.05);
+    g.rotation.z = -0.35 * side;
+    C.head.add(g);
+    return g;
+  }
+  C.earL = ear(-1);
+  C.earR = ear(1);
+
+  C.crown = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.12, 12), gold);
+  C.crown.add(band);
+  for (let i = 0; i < 5; i++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 4), gold);
+    const a = (i / 5) * Math.PI * 2;
+    spike.position.set(Math.cos(a) * 0.26, 0.14, Math.sin(a) * 0.26);
+    C.crown.add(spike);
+  }
+  C.crown.position.set(0, 0.78, 0);
+  C.crown.rotation.x = -0.15;
+  C.head.add(C.crown);
+
+  const dark2 = mat(0x3a3a3a, { roughness: 0.4 });
+  const white2 = mat(0xffffff, { roughness: 0.3 });
+
+  function makeEye(side) {
+    const g = new THREE.Group();
+    g.position.set(0.3 * side, 0.12, 0.62);
+    const open = new THREE.Group();
+    const w = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), white2);
+    w.scale.set(1, 1.15, 0.6);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), dark2);
+    p.position.z = 0.06;
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), white2);
+    hl.position.set(0.03, 0.04, 0.1);
+    open.add(w); open.add(p); open.add(hl);
+    open.name = 'open';
+    g.add(open);
+
+    const happy = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 8, 12, Math.PI), dark2);
+    happy.position.z = 0.08;
+    happy.visible = false;
+    happy.name = 'happy';
+    g.add(happy);
+
+    const closed = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 8, 12, Math.PI), dark2);
+    closed.rotation.z = Math.PI;
+    closed.position.z = 0.08;
+    closed.visible = false;
+    closed.name = 'closed';
+    g.add(closed);
+
+    const angry = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), dark2);
+    angry.scale.set(1.2, 0.45, 0.5);
+    angry.position.z = 0.08;
+    angry.visible = false;
+    angry.name = 'angry';
+    g.add(angry);
+
+    C.head.add(g);
+    return g;
+  }
+  C.eyeL = makeEye(-1);
+  C.eyeR = makeEye(1);
+
+  C.browL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.02), mat(0xb06a74));
+  C.browL.position.set(-0.3, 0.32, 0.66);
+  C.browL.rotation.z = 0.4;
+  C.browL.visible = false;
+  C.head.add(C.browL);
+  C.browR = C.browL.clone();
+  C.browR.position.x = 0.3;
+  C.browR.rotation.z = -0.4;
+  C.head.add(C.browR);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.08, 4), mat(0xd65a7a, { roughness: 0.4 }));
+  nose.rotation.x = Math.PI;
+  nose.position.set(0, -0.08, 0.88);
+  C.head.add(nose);
+
+  const mouthN = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 8, 12, Math.PI), mat(0xa05a6a));
+  mouthN.rotation.z = Math.PI;
+  mouthN.position.set(0, -0.18, 0.82);
+  C.head.add(mouthN);
+  C.mouthN = mouthN;
+
+  const mouthO = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mat(0x8a3a4a));
+  mouthO.position.set(0, -0.24, 0.72);
+  mouthO.scale.set(1, 1.2, 0.6);
+  mouthO.visible = false;
+  C.head.add(mouthO);
+  C.mouthO = mouthO;
+
+  const mouthS = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 8, 12, Math.PI), mat(0xa05a6a));
+  mouthS.position.set(0, -0.16, 0.8);
+  mouthS.visible = false;
+  C.head.add(mouthS);
+  C.mouthS = mouthS;
+
+  const wMat = new THREE.MeshBasicMaterial({ color: 0x999999 });
+  function whisker(x, y, z, rz) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 4), wMat);
+    w.rotation.z = rz;
+    w.position.set(x, y, z);
+    C.head.add(w);
+  }
+  whisker(-0.55, -0.08, 0.55, Math.PI / 2 - 0.15);
+  whisker(-0.55, -0.18, 0.55, Math.PI / 2 + 0.15);
+  whisker(0.55, -0.08, 0.55, -Math.PI / 2 + 0.15);
+  whisker(0.55, -0.18, 0.55, -Math.PI / 2 - 0.15);
+
+  const blushM = new THREE.MeshBasicMaterial({ color: 0xffb6c1, transparent: true, opacity: 0.55 });
+  const bl = new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), blushM);
+  bl.position.set(-0.42, -0.1, 0.68);
+  C.head.add(bl);
+  const br = bl.clone();
+  br.position.x = 0.42;
+  C.head.add(br);
+
+  root.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+}
+
+function buildProps() {
+  // Миска
+  T.bowl = new THREE.Group();
+  const bowlMat = mat(0x6a9fb5, { roughness: 0.5 });
+  const bowlOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.22, 20), bowlMat);
+  T.bowl.add(bowlOuter);
+  const bowlIn = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.18, 20), mat(0x4a6a8a));
+  bowlIn.position.y = 0.04;
+  T.bowl.add(bowlIn);
+  T.bowl.position.set(1.6, 0.11, 0.8);
+  T.bowl.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  T.scene.add(T.bowl);
+
+  // Клубок
+  T.yarn = new THREE.Group();
+  const yarnBall = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 16),
+    mat(0xff6b9d, { roughness: 0.85 })
+  );
+  T.yarn.add(yarnBall);
+  const yarnLine = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.03, 6, 20),
+    mat(0xff8fab, { roughness: 0.85 })
+  );
+  yarnLine.rotation.x = 0.7;
+  T.yarn.add(yarnLine);
+  T.yarn.position.set(-1.8, 0.28, 1.2);
+  T.yarn.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  T.yarn.visible = false;
+  T.scene.add(T.yarn);
+}
+
+function emojiSprite(emoji, size) {
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.font = '48px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 32, 34);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.scale.set(size || 0.4, size || 0.4, 1);
+  return sp;
+}
+
+function spawnParticle(emoji, pos, opts) {
+  opts = opts || {};
+  const sp = emojiSprite(emoji, opts.size || 0.4);
+  sp.position.copy(pos);
+  T.scene.add(sp);
+  T.particles.push({
+    sprite: sp,
+    vel: opts.vel || new THREE.Vector3(0, 1.2, 0),
+    life: opts.life || 1.4,
+    age: 0,
+    spin: opts.spin || 0
+  });
+}
+
+function updateParticles(dt) {
+  for (let i = T.particles.length - 1; i >= 0; i--) {
+    const p = T.particles[i];
+    p.age += dt;
+    p.sprite.position.addScaledVector(p.vel, dt);
+    p.vel.y -= (p.gravity || 0) * dt;
+    if (p.spin) p.sprite.material.rotation += p.spin * dt;
+    p.sprite.material.opacity = 1 - p.age / p.life;
+    if (p.age >= p.life) {
+      T.scene.remove(p.sprite);
+      p.sprite.material.map.dispose();
+      p.sprite.material.dispose();
+      T.particles.splice(i, 1);
+    }
+  }
+}
+
+function setExpression(name) {
+  T.expression = name;
+  const C = T.cat;
+  const eyeMap = { open: 'open', happy: 'happy', closed: 'closed', angry: 'angry', sad: 'open', meow: 'open', hiss: 'angry', eat: 'open' };
+  const vis = eyeMap[name] || 'open';
+  ['open', 'happy', 'closed', 'angry'].forEach(function (k) {
+    C.eyeL.getObjectByName(k).visible = (k === vis);
+    C.eyeR.getObjectByName(k).visible = (k === vis);
+  });
+  C.browL.visible = C.browR.visible = (name === 'angry' || name === 'sad' || name === 'hiss');
+  C.browL.rotation.z = (name === 'sad') ? -0.35 : 0.4;
+  C.browR.rotation.z = (name === 'sad') ? 0.35 : -0.4;
+  C.mouthN.visible = (vis === 'open' || vis === 'closed') && name !== 'meow' && name !== 'hiss';
+  C.mouthO.visible = (name === 'meow' || name === 'hiss' || name === 'eat');
+  C.mouthS.visible = (name === 'happy' || name === 'purr');
+  if (name === 'angry' || name === 'hiss') {
+    C.earL.rotation.z = 0.5;
+    C.earR.rotation.z = -0.5;
+  } else if (name === 'sad') {
+    C.earL.rotation.z = -0.7;
+    C.earR.rotation.z = 0.7;
+  } else {
+    C.earL.rotation.z = -0.35;
+    C.earR.rotation.z = 0.35;
+  }
+}
+
+function setAnim(name) {
+  T.anim = name;
+  T.animT = 0;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(T.clock.getDelta(), 0.05);
+  const t = T.clock.elapsedTime;
+  const C = T.cat;
+  T.animT += dt;
+
+  if (T.expression === 'open' && T.anim === 'idle') {
+    T.blinkT -= dt;
+    if (T.blinkT <= 0) {
+      T.blinkT = 2.5 + Math.random() * 3;
+      setExpression('closed');
+      setTimeout(function () {
+        if (T.expression === 'closed') setExpression('open');
+      }, 140);
+    }
+  }
+
+  T.tailT += dt;
+  C.tail.rotation.y = Math.sin(T.tailT * 2.2) * 0.35;
+  C.tail.rotation.x = Math.sin(T.tailT * 1.4) * 0.12;
+
+  const breathe = 1 + Math.sin(t * 2.2) * 0.015;
+  C.body.scale.set(breathe, 0.9 * (2 - breathe), 1.15 * breathe);
+
+  switch (T.anim) {
+    case 'sleep': {
+      C.head.rotation.x = 0.35;
+      C.head.position.y = 1.75;
+      C.body.position.y = 0.8;
+      C.root.position.y = 0;
+      if (Math.random() < dt * 0.8) {
+        spawnParticle('💤', new THREE.Vector3(0.6, 2.2, 0.4), {
+          vel: new THREE.Vector3(0.3, 0.6, 0), life: 2, size: 0.35
+        });
+      }
+      break;
+    }
+    case 'purr': {
+      C.head.rotation.x = -0.08;
+      C.head.rotation.z = Math.sin(t * 22) * 0.04;
+      C.head.position.y = 2.05;
+      C.body.position.y = 0.95 + Math.sin(t * 18) * 0.012;
+      if (Math.random() < dt * 2) {
+        spawnParticle('💗', new THREE.Vector3(C.head.position.x + (Math.random() - 0.5), 2.6, 0.5), {
+          vel: new THREE.Vector3(0, 0.8, 0), life: 1.2, size: 0.3
+        });
+      }
+      break;
+    }
+    case 'meow': {
+      C.head.rotation.x = -0.2 + Math.sin(T.animT * 8) * 0.08;
+      C.head.position.y = 2.05 + Math.abs(Math.sin(T.animT * 5)) * 0.08;
+      if (T.animT > 1.6) setIdleFromGame();
+      break;
+    }
+    case 'hiss': {
+      C.head.rotation.x = 0.05;
+      C.head.rotation.z = Math.sin(t * 22) * 0.06;
+      if (Math.random() < dt * 3) {
+        spawnParticle('💢', new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.3, 0.6), {
+          vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.5, 0.3), life: 0.7, size: 0.3
+        });
+      }
+      if (T.animT > 1.4) setIdleFromGame();
+      break;
+    }
+    case 'eat': {
+      C.head.rotation.x = 0.55 + Math.sin(T.animT * 7) * 0.12;
+      if (Math.random() < dt * 2.5) {
+        spawnParticle('✨', new THREE.Vector3(1.6, 0.6, 0.8), {
+          vel: new THREE.Vector3(0, 0.7, 0), life: 0.8, size: 0.25
+        });
+      }
+      if (T.animT > 2.4) setIdleFromGame();
+      break;
+    }
+    case 'wash': {
+      C.head.rotation.z = Math.sin(T.animT * 10) * 0.15;
+      C.body.position.y = 0.95 + Math.abs(Math.sin(T.animT * 6)) * 0.05;
+      if (Math.random() < dt * 6) {
+        spawnParticle('🫧', new THREE.Vector3(
+          (Math.random() - 0.5) * 1.4,
+          0.5 + Math.random() * 1.6,
+          (Math.random() - 0.5) * 1.2
+        ), { vel: new THREE.Vector3(0, 0.9, 0), life: 1.3, size: 0.35 });
+      }
+      if (T.animT > 2.8) setIdleFromGame();
+      break;
+    }
+    case 'play': {
+      C.head.rotation.x = -0.15;
+      C.root.position.y = Math.abs(Math.sin(T.animT * 6)) * 0.35;
+      break;
+    }
+    case 'sad': {
+      C.head.rotation.x = 0.4;
+      C.head.position.y = 1.85;
+      C.body.position.y = 0.88;
+      break;
+    }
+    default: {
+      C.head.rotation.x = Math.sin(t * 0.8) * 0.06;
+      C.head.rotation.z = Math.sin(t * 0.5) * 0.04;
+      C.head.position.y = 2.05 + Math.sin(t * 2.2) * 0.02;
+      C.body.position.y = 0.95;
+      C.root.position.y = 0;
+      if (T.walkTarget) {
+        const dx = T.walkTarget.x - C.root.position.x;
+        const dz = T.walkTarget.z - C.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.15) {
+          const speed = 1.1;
+          C.root.position.x += (dx / dist) * speed * dt;
+          C.root.position.z += (dz / dist) * speed * dt;
+          C.root.rotation.y = Math.atan2(dx, dz);
+          C.root.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
+        } else {
+          T.walkTarget = null;
+        }
+      } else {
+        T.nextWalk -= dt;
+        if (T.nextWalk <= 0) {
+          T.nextWalk = 4 + Math.random() * 5;
+          const a = Math.random() * Math.PI * 2;
+          const r = 0.8 + Math.random() * 1.4;
+          T.walkTarget = { x: Math.cos(a) * r, z: Math.sin(a) * r };
+        }
+      }
+      break;
+    }
+  }
+
+  updateParticles(dt);
+  T.renderer.render(T.scene, T.camera);
+}
+
+function setIdleFromGame() {
+  T.anim = 'idle';
+  T.animT = 0;
+  T.cat.head.rotation.set(0, 0, 0);
+  T.cat.head.position.y = 2.05;
+  T.cat.root.position.y = 0;
+}
+
+if (typeof window !== 'undefined') {
+  window.T = T;
+  window.init3D = init3D;
+  window.setExpression = setExpression;
+  window.setAnim = setAnim;
+  window.spawnParticle = spawnParticle;
+  window.setIdleFromGame = setIdleFromGame;
+}
+
