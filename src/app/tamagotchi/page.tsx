@@ -1,18 +1,31 @@
 import type { Metadata } from 'next';
 import { getAuthenticatedUserId } from '@/lib/supabase/server';
+import { hasPremiumAccess } from '@/lib/supabase/payments';
 import { TamagotchiLoader } from '@/components/tamagotchi/TamagotchiLoader';
+import { PremiumPaywall } from '@/components/tamagotchi/PremiumPaywall';
 
 export const metadata: Metadata = {
   title: 'Тамагочи Барсик — Cat Program City',
 };
 
 /**
- * Подзадача 3.3: 3D-тамагочи. Страница серверная — читает userId (для неймспейса localStorage)
- * и передаёт в клиентский загрузчик, который монтирует сцену без SSR.
- * Подзадача 3.4 добавит серверный гейтинг премиума (hasPremiumAccess).
+ * Подзадача 3.4: 3D-тамагочи под серверным премиум-гейтингом.
+ *
+ * Проверка выполняется строго на сервере, до рендера. hasPremiumAccess() читает payments
+ * cookie-клиентом под RLS (user_id = auth.uid()) — идентичность из сессии, не из аргументов клиента;
+ * ошибка чтения → deny (fail-safe).
+ *
+ * При отсутствии премиума рендерим заглушку и вообще не создаём ветку с TamagotchiLoader, поэтому
+ * ни разметка сцены (#scene и т.д.), ни теги next/script трёх 3D-скриптов в ответ не попадают.
+ * Клиентской проверки-«защиты» нет: контент приходит только из серверной ветки premium === true.
  */
 export default async function TamagotchiPage() {
-  const userId = await getAuthenticatedUserId();
+  const [userId, premium] = await Promise.all([getAuthenticatedUserId(), hasPremiumAccess()]);
+
+  if (!premium) {
+    return <PremiumPaywall />;
+  }
 
   return <TamagotchiLoader userId={userId ?? ''} />;
 }
+

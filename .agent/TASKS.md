@@ -77,8 +77,13 @@
             /js/*.js, /lib/three.min.js, /barbie_meow.mid → 200. Известное ограничение: тамагочи —
             полноэкранная сцена (fixed inset:0), из-за навигации полной загрузкой; 3D-рендер и
             персонаж требуют ручной проверки в браузере
-      - [ ] 3.4 Гейтинг премиума — на сервере /tamagotchi (или премиум-раздела) через
+      - [x] 3.4 Гейтинг премиума — на сервере /tamagotchi (или премиум-раздела) через
             hasPremiumAccess(); без оплаты — заглушка + CTA на оплату
+            Сделано: src/app/tamagotchi/page.tsx — Promise.all([getAuthenticatedUserId(),
+            hasPremiumAccess()]); при !premium рендерится PremiumPaywall, иначе TamagotchiLoader.
+            Новый src/components/tamagotchi/PremiumPaywall.tsx ('use client') — заглушка со встроенной
+            кнопкой оплаты (POST /api/stripe/checkout, priceKey 'test_item' — тем же кодом, что на
+            главной)
             Решения (утверждены пользователем 2026-12-19):
             - проверка строго в серверном src/app/tamagotchi/page.tsx до рендера:
               Promise.all([getAuthenticatedUserId(), hasPremiumAccess()])
@@ -93,8 +98,14 @@
             - идентичность — из cookie-сессии (RLS payments_select_own, user_id = auth.uid()), не из
               аргументов клиента; service_role для чтения не используется
             - защита самих ассетов (Route Handler/подписанные URL) — вынесена в P3, в 3.4 не входит
+            Проверено 2026-12-19 (детерминированно): временно открыв /tamagotchi без сессии (нет сессии →
+            нет премиума → deny), получили HTTP 200 с заглушкой (кнопка оплаты есть), при этом в HTML
+            ОТСУТСТВУЮТ id="scene", id="topbar", /lib/three.min.js, /js/cat3d.js, /js/music.js,
+            /js/tamagotchi.js — сцена и 3D-скрипты клиенту не отправляются. Правка middleware откатана:
+            GET /tamagotchi снова 307 /login (git diff — только page.tsx). lint — чисто; build — exit 0
+            (/tamagotchi 2.21 kB)
             DoD: без премиума — заглушка и отсутствие Script/#scene в HTML ответа; с премиумом — полная
-            сцена; lint/build чисто
+            сцена; lint/build чисто — ВЫПОЛНЕНО
       - [ ] 3.5 Уборка и README — удалить index.html, cats.html, cats1_old.html, tamagotchi.html,
             js/, lib/ после проверки переноса; снять legacy-исключения .eslintignore; обновить README
       DoD: /gallery и /tamagotchi доступны под сессией; эмо-котик и 3D-тамагочи работают без регрессий

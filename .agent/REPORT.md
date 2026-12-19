@@ -1,3 +1,23 @@
+## 2026-12-19 (P2.2, подзадача 3.4 — серверный гейтинг премиума на /tamagotchi + пейволл)
+- Задача: закрыть /tamagotchi премиум-гейтингом строго на сервере: без оплаты — заглушка, сцену и
+  3D-скрипты клиенту не отдавать; CTA — встроенная кнопка оплаты тем же кодом, что на главной
+- Сделано: src/app/tamagotchi/page.tsx — Promise.all([getAuthenticatedUserId(), hasPremiumAccess()]);
+  при !premium → <PremiumPaywall />, иначе <TamagotchiLoader userId>. Новый
+  src/components/tamagotchi/PremiumPaywall.tsx ('use client') — заглушка с кнопкой оплаты
+  (POST /api/stripe/checkout, priceKey 'test_item'); клиентской проверки-«защиты» нет
+- Результат: страница /tamagotchi рендерит сцену только при наличии оплаченного платежа; иначе —
+  заглушка с оплатой. Идентичность — из cookie-сессии под RLS payments_select_own; ошибка чтения → deny
+- Проверки: детерминированно проверен deny-путь — временно открыли /tamagotchi без сессии (нет сессии →
+  нет премиума) и получили HTTP 200 с заглушкой, в HTML при этом ОТСУТСТВУЮТ id="scene", id="topbar",
+  /lib/three.min.js, /js/cat3d.js, /js/music.js, /js/tamagotchi.js. Временная правка middleware
+  откатана (git diff — только page.tsx), GET /tamagotchi снова 307 /login. npm run lint — чисто;
+  npm run build — exit 0 (/tamagotchi 2.21 kB)
+- Проблемы: нет. Побочно: разбирались с занятостью порта 3000 (остался старый dev-процесс) — dev-сервер
+  перезапущен, слушает 3000
+- Следующий шаг: снять ручную проверку пользователем (не-премиум аккаунт → заглушка; премиум аккаунт →
+  сцена) и закрыть 3.4 коммитом; затем 3.5 — уборка репозитория и README
+
+
 ## 2026-12-19 (P2.2, подзадача 3.3 — перенос 3D-тамагочи в App Router)
 - Задача: перенести tamagotchi.html (Three.js r128 + cat3d.js + music.js + tamagotchi.js) в React без
   изменения версии Three; отключить SSR для сцены; localStorage с неймспейсом userId + миграция
