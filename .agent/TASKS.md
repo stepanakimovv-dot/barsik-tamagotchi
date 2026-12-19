@@ -27,9 +27,24 @@
             /barbie_meow.mid → 200; POST /api/stripe/checkout → 401. npm run lint — чисто; npm run
             build — exit 0, в выводе /gallery и /tamagotchi (First Load JS 87.5 kB, Three.js не в
             бандле — на главную не попадает)
-      - [ ] 3.2 Эмо-котик (index.html) — src/components/emo-cat/EmoCat.tsx ('use client');
+      - [x] 3.2 Эмо-котик (index.html) — src/components/emo-cat/EmoCat.tsx ('use client');
             inline-скрипт (≈338–574) → useEffect; микрофон/AudioContext только на клиенте и по
             действию, cleanup (stopMic, ctx.close, снятие beforeunload); DOM-id через ref на корень
+            Сделано: index.html перенесён в компонент EmoCat.tsx — вся разметка (эмо-котик, галерея
+            из 4 котов, meow-строка, темы) + JSDoc; логика из inline-скрипта инкапсулирована в
+            useEffect и работает через root.querySelector (getElementById → root-scoped $, rootEl —
+            non-null алиас для замыканий); inline onclick заменены на addEventListener в effect
+            (data-emotion/data-theme для demo-кнопок и тем). Ключи: getUserMedia/AudioContext
+            создаются только по клику в toggleMic/ensureCtx; cleanup — stopMic (stop tracks, cancel
+            RAF), ctx.close(), снятие beforeunload и всех слушателей. Стили вынесены в
+            src/components/emo-cat/emo-cat.css, все селекторы ограничены .emo-cat-root (body/*-reset
+            из index.html не трогают приложение); keyframes и .luna-eye перенесены из inline <style>
+            в SVG. Страница src/app/gallery/page.tsx теперь рендерит <EmoCat />
+            Проверено 2026-12-19: npm run lint — «No ESLint warnings or errors»; npm run build —
+            exit 0, /gallery = 6.12 kB (First Load 102 kB), SSR/hydration статичной разметки;
+            GET /gallery без сессии → 307 /login. Типизация: Float32Array<ArrayBuffer>/
+            Uint8Array<ArrayBuffer> (TS 5.7 generic) для AnalyserNode; rootEl из-за possibly-null в
+            замыканиях
       - [ ] 3.3 3D-тамагочи — src/components/tamagotchi/Tamagotchi.tsx ('use client') + динамический
             импорт с ssr:false; next/script (afterInteractive) в порядке three → cat3d → music →
             tamagotchi только на /tamagotchi; контейнер #scene через ref, init3D в useEffect, cleanup

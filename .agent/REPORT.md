@@ -1,3 +1,27 @@
+## 2026-12-19 (P2.2, подзадача 3.2 — перенос эмо-котика из index.html в EmoCat.tsx)
+- Задача: перенести index.html (эмо-котик + галерея из 4 котов) в React-компонент с 'use client',
+  инкапсулировать inline-скрипт в useEffect, безопасно работать с getUserMedia/AudioContext и
+  полностью освобождать ресурсы при размонтировании
+- Сделано: создан src/components/emo-cat/EmoCat.tsx — разметка (SVG эмо-котика с id, галерея,
+  meow-строка, переключатели тем) + логика эмоций/микрофона/звуков/тем в useEffect. getElementById
+  заменён на root-scoped $ (rootEl — non-null алиас, т.к. TS не сужает root в замыканиях); inline
+  onclick заменены на addEventListener (data-emotion/data-theme для demo-кнопок и тем; карточки
+  .cat-card — sayMeow). Стили вынесены в src/components/emo-cat/emo-cat.css со скоупом
+  .emo-cat-root (чтобы body-background и *-reset из index.html не влияли на приложение); keyframes
+  и .luna-eye перенесены из inline <style> внутри SVG. Страница /gallery рендерит <EmoCat />
+- Результат: эмо-котик, галерея, звуки, темы и демо-режим работают в App Router; микрофон и
+  AudioContext создаются только по действию пользователя; ресурсы освобождаются в cleanup
+- Проверки: npm run lint — «No ESLint warnings or errors»; npm run build — exit 0, /gallery = 6.12 kB
+  (First Load 102 kB); GET /gallery без сессии → 307 /login
+- Проблемы: (1) TS 5.7 generic TypedArray — AnalyserNode.getFloatTimeDomainData требует
+  Float32Array<ArrayBuffer>; типы буферов уточнены. (2) TS не сохраняет сужение root в nested-функциях
+  → введён non-null rootEl. (3) Глобальный CSS из компонента разрешён только со скоупом; поэтому все
+  селекторы ограничены .emo-cat-root
+- Следующий шаг: ручная проверка пользователем (микрофон: разрешение + реакция эмоций на гуд/мяу/свист;
+  демо-кнопки Сон/Мурчание/Мяу/Шипение; клик по карточкам; переключение тем); затем подзадача 3.3 —
+  3D-тамагочи (Three.js next/script + dynamic ssr:false, localStorage с неймспейсом userId)
+
+
 ## 2026-12-19 (P2.2, подзадача 3.1 — каркас маршрутов /gallery и /tamagotchi + ассеты)
 - Задача: завести задачу 7 (P2.2) и выполнить 3.1 — каркас маршрутов и статические ассеты, чтобы
   маршруты отдавались и были готовы под перенос эмо-котика (3.2) и 3D-тамагочи (3.3)

@@ -1,0 +1,315 @@
+/* Стили эмо-котика, перенесённые из inline <style> index.html.
+   Все селекторы ограничены корнем .emo-cat-root, чтобы правила (в т.ч. background и *-reset)
+   не влияли на остальное приложение. Ключевые кадры (@keyframes) оставлены глобальными. */
+
+.emo-cat-root {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #ff69b4, #ff1493);
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px;
+  color: #4a3a3a;
+}
+
+.emo-cat-root h1 {
+  margin-bottom: 30px;
+  color: #6a0dad;
+  font-size: 2.5rem;
+  text-shadow: 2px 2px 4px #000;
+}
+
+.emo-cat-root h2 {
+  color: #6a0dad;
+  margin-bottom: 15px;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.emo-cat-root .gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 50px;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.emo-cat-root .cat-card {
+  background: #d8c8c8;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.07);
+  text-align: center;
+  transition: transform 0.25s, box-shadow 0.25s;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+.emo-cat-root .cat-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  border-color: #ffb6c1;
+}
+
+.emo-cat-root .cat-card svg {
+  width: 130px;
+  height: 130px;
+  margin-bottom: 10px;
+  transition: transform 0.3s;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.emo-cat-root .cat-card:hover svg {
+  transform: scale(1.05) rotate(-2deg);
+}
+
+.emo-cat-root .cat-card h3 {
+  margin-bottom: 6px;
+  font-size: 1.15rem;
+  color: #8a3a4a;
+}
+
+.emo-cat-root .cat-card p {
+  font-size: 0.85rem;
+  color: #5a4a4a;
+}
+
+.emo-cat-root .meow {
+  margin-top: 30px;
+  font-size: 1.8rem;
+  min-height: 1.8rem;
+  animation: none;
+}
+
+.emo-cat-root .meow.show {
+  animation: bounce 0.4s ease-in-out alternate;
+}
+
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+
+.emo-cat-root .controls {
+  margin-top: 40px;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 20px;
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.emo-cat-root .controls button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 12px;
+  background: #d65a7a;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.emo-cat-root .controls button:hover {
+  background: #c44a69;
+}
+
+.emo-cat-root .controls button.active {
+  background: #6a9fb5;
+}
+
+.emo-cat-root .tama-link {
+  display: inline-block;
+  margin-bottom: 25px;
+  padding: 12px 24px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #d65a7a;
+  font-weight: bold;
+  font-size: 1.1rem;
+  text-decoration: none;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.emo-cat-root .tama-link:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+
+/* ===== Эмо-котик с микрофоном ===== */
+.emo-cat-root .emo-cat-section {
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 24px;
+  padding: 25px;
+  margin-bottom: 40px;
+  width: 100%;
+  max-width: 640px;
+  text-align: center;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
+}
+
+.emo-cat-root #emoCatSvg {
+  width: 260px;
+  height: 260px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+  cursor: pointer;
+}
+
+.emo-cat-root .emotion-label {
+  font-size: 1.5rem;
+  min-height: 2.2rem;
+  margin: 10px 0;
+  font-weight: bold;
+  color: #8a3a4a;
+}
+
+.emo-cat-root .meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+
+.emo-cat-root .meter {
+  width: 220px;
+  height: 14px;
+  background: #e8d8d8;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.emo-cat-root .meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #6a9fb5, #d65a7a, #ff1493);
+  border-radius: 7px;
+  transition: width 0.08s linear;
+}
+
+.emo-cat-root .freq-label {
+  font-size: 0.95rem;
+  color: #5a4a4a;
+  min-width: 130px;
+  text-align: left;
+}
+
+.emo-cat-root .mic-controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+
+.emo-cat-root .mic-controls button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 12px;
+  background: #d65a7a;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.emo-cat-root .mic-controls button:hover {
+  background: #c44a69;
+}
+
+.emo-cat-root .mic-controls button.listening {
+  background: #6a9fb5;
+}
+
+.emo-cat-root .demo-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.emo-cat-root .demo-controls button {
+  padding: 7px 14px;
+  border: 2px solid #d65a7a;
+  border-radius: 10px;
+  background: white;
+  color: #d65a7a;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.emo-cat-root .demo-controls button:hover {
+  background: #ffe5ec;
+}
+
+.emo-cat-root .mic-status {
+  font-size: 0.85rem;
+  color: #7a5a5a;
+  margin-top: 10px;
+  min-height: 1.2rem;
+}
+
+.emo-cat-root .hint {
+  font-size: 0.8rem;
+  color: #8a6a6a;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+/* Анимации эмо-котика */
+@keyframes purrVibrate {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1.5px, 0.5px); }
+  75% { transform: translate(1.5px, -0.5px); }
+}
+
+@keyframes hissShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-3px) rotate(-1deg); }
+  60% { transform: translateX(3px) rotate(1deg); }
+}
+
+@keyframes sleepBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+
+@keyframes meowBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes zzzFloat {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(14px, -22px) scale(1.2); }
+}
+
+@keyframes purrWave {
+  0% { opacity: 0.8; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+.emo-cat-root #emoCatGroup.purring { animation: purrVibrate 0.09s infinite; }
+.emo-cat-root #emoCatGroup.hissing { animation: hissShake 0.18s infinite; }
+.emo-cat-root #emoCatGroup.sleeping { animation: sleepBreathe 2.6s ease-in-out infinite; transform-origin: 130px 150px; }
+.emo-cat-root #emoCatGroup.meowing { animation: meowBounce 0.5s ease-in-out infinite; }
+.emo-cat-root #zzzText { animation: zzzFloat 2.4s ease-out infinite; }
+.emo-cat-root .purr-wave { animation: purrWave 1.2s ease-out infinite; transform-origin: 130px 140px; }
+.emo-cat-root .purr-wave.w2 { animation-delay: 0.4s; }
+.emo-cat-root .purr-wave.w3 { animation-delay: 0.8s; }
+
+/* Мигание глаз кота Луны (было inline в SVG index.html) */
+.emo-cat-root .luna-eye { animation: blink 4s infinite; }
+
+@keyframes blink {
+  0%, 92%, 98%, 100% { transform: scaleY(1); transform-origin: center; }
+  94%, 96% { transform: scaleY(0.05); transform-origin: center; }
+}
