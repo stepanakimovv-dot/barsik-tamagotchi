@@ -1,3 +1,24 @@
+## 2026-12-19 (P2.2, подзадача 3.1 — каркас маршрутов /gallery и /tamagotchi + ассеты)
+- Задача: завести задачу 7 (P2.2) и выполнить 3.1 — каркас маршрутов и статические ассеты, чтобы
+  маршруты отдавались и были готовы под перенос эмо-котика (3.2) и 3D-тамагочи (3.3)
+- Сделано: заведена задача 7 в TASKS.md с подзадачами 3.1–3.5 и утверждёнными решениями
+  (Three.js — глобальный r128 через next/script; localStorage с неймспейсом userId + миграция;
+  mic/AudioContext только в useEffect с cleanup). Созданы src/app/gallery/page.tsx и
+  src/app/tamagotchi/page.tsx (Server Components, metadata, плейсхолдеры). Статика скопирована в
+  public/: js/{cat3d,music,tamagotchi}.js, lib/three.min.js, barbie_meow.mid. В site-header
+  добавлена навигация «Галерея»/«Тамагочи»
+- Результат: маршруты /gallery и /tamagotchi существуют и защищены middleware; статические ассеты
+  отдаются публично; главная не тянет Three.js (бандл страниц 87.5 kB)
+- Проверки: npm run lint — чисто; npm run build — exit 0, /gallery и /tamagotchi в выводе,
+  ƒ Middleware (89.3 kB); dev без сессии: /gallery → 307 /login, /tamagotchi → 307 /login,
+  /js/*.js + /lib/three.min.js + /barbie_meow.mid → 200, POST /api/stripe/checkout → 401
+- Проблемы: баг в matcher middleware — базовый список расширений (svg/png/…/woff2) не включал .js и
+  .mid, из-за чего статика тоже редиректилась на /login; исправлено обобщением matcher до исключения
+  любых файлов с расширением (.*\.[^/]*$)
+- Следующий шаг: ручная проверка маршрутов пользователем (под сессией /gallery и /tamagotchi → 200);
+  затем подзадача 3.2 — перенос эмо-котика (index.html → src/components/emo-cat/EmoCat.tsx)
+
+
 ## 2026-12-19 (P2.1 — Полнота Auth: регистрация, подтверждение email, выход, защита маршрутов)
 - Задача: завести задачу 6 в TASKS.md и реализовать подзадачи 2.1.1–2.1.5 спринта P2.1 (только
   email/пароль; email-подтверждение включено; открытая регистрация; middleware защищает всё, кроме

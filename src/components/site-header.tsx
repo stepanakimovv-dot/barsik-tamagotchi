@@ -11,9 +11,19 @@ export async function SiteHeader() {
 
   return (
     <header className="flex w-full items-center justify-between gap-4 border-b border-gray-200 px-6 py-3 text-sm">
-      <Link href="/" className="font-semibold tracking-tight">
-        Cat Program City
-      </Link>
+      <div className="flex items-center gap-5">
+        <Link href="/" className="font-semibold tracking-tight">
+          Cat Program City
+        </Link>
+        <nav className="flex items-center gap-4 text-gray-600">
+          <Link href="/gallery" className="hover:underline">
+            Галерея
+          </Link>
+          <Link href="/tamagotchi" className="hover:underline">
+            Тамагочи
+          </Link>
+        </nav>
+      </div>
 
       <div className="flex items-center gap-3">
         {email ? (

@@ -1,10 +1,47 @@
 # Бэклог
-- (пусто; задачи P2 из принятого спринт-плана — полнота Auth и перенос продукта в App Router —
-  в TASKS.md не заведены, требуется отдельное согласование)
+- (пусто; задачи 6 (P2.1) и 7 (P2.2) заведены и приняты в работу. Будущее — реальный режим оплаты
+  (prod-ключи, prod-webhook, подписки/срок действия премиума) и гигиена репозитория; облачное
+  сохранение состояния тамагочи — отдельной задачей позже; всё требует отдельного согласования)
 
 # В работе
-- (пусто — задача 6 (P2.1) закрыта 2026-12-19; следующая задача P2.2 «Перенос продукта (галерея +
-  3D-тамагочи) в App Router» ожидает согласования плана)
+- [ ] 7. P2.2 — Перенос продукта (галерея + 3D-тамагочи) в App Router — старт 2026-12-19, приоритет P2
+      Архитектурные решения (утверждены пользователем 2026-12-19): Three.js — вариант А (глобальный
+      lib/three.min.js r128 через next/script strategy="afterInteractive", версию не меняем);
+      localStorage — неймспейс по userId (barsik_tamagotchi_v1:<userId>) + миграция: если нового ключа
+      нет, читаем старый (только на клиенте); облачное сохранение — отдельная будущая задача;
+      микрофон/AudioContext — строго в useEffect по действию пользователя с полным cleanup.
+      Переносим существующую vanilla-логику без переписывания (оборачиваем), каждый шаг = коммит +
+      ручная проверка.
+      - [x] 3.1 Каркас маршрутов и ассеты — /src/app/gallery, /src/app/tamagotchi (тонкие Server
+            Component-обёртки), статика в /public (js/, lib/three.min.js, barbie_meow.mid), ссылки в
+            шапке; цель: маршруты отдаются (200 под сессией)
+            Сделано: маршруты src/app/gallery/page.tsx и src/app/tamagotchi/page.tsx (Server
+            Components с metadata, плейсхолдер до 3.2/3.3); статика скопирована в public/ —
+            public/js/{cat3d,music,tamagotchi}.js, public/lib/three.min.js, public/barbie_meow.mid
+            (loadMidi('barbie_meow.mid') резолвится от корня); в site-header.tsx добавлена навигация
+            «Галерея»/«Тамагочи». Исправлен баг matcher в src/middleware.ts: расширения .js/.mid не
+            исключались и статика уходила на /login — matcher обобщён до исключения любых файлов с
+            расширением (.*\\.[^/]*$)
+            Проверено 2026-12-19 (dev, без сессии): GET /gallery → 307 /login; GET /tamagotchi → 307
+            /login (маршруты есть, защищены middleware); /js/*.js, /lib/three.min.js,
+            /barbie_meow.mid → 200; POST /api/stripe/checkout → 401. npm run lint — чисто; npm run
+            build — exit 0, в выводе /gallery и /tamagotchi (First Load JS 87.5 kB, Three.js не в
+            бандле — на главную не попадает)
+      - [ ] 3.2 Эмо-котик (index.html) — src/components/emo-cat/EmoCat.tsx ('use client');
+            inline-скрипт (≈338–574) → useEffect; микрофон/AudioContext только на клиенте и по
+            действию, cleanup (stopMic, ctx.close, снятие beforeunload); DOM-id через ref на корень
+      - [ ] 3.3 3D-тамагочи — src/components/tamagotchi/Tamagotchi.tsx ('use client') + динамический
+            импорт с ssr:false; next/script (afterInteractive) в порядке three → cat3d → music →
+            tamagotchi только на /tamagotchi; контейнер #scene через ref, init3D в useEffect, cleanup
+            (стоп RAF, renderer.dispose, снять resize, удалить canvas); localStorage
+            barsik_tamagotchi_v1:<userId> + миграция старого ключа
+      - [ ] 3.4 Гейтинг премиума — на сервере /tamagotchi (или премиум-раздела) через
+            hasPremiumAccess(); без оплаты — заглушка + CTA на оплату
+      - [ ] 3.5 Уборка и README — удалить index.html, cats.html, cats1_old.html, tamagotchi.html,
+            js/, lib/ после проверки переноса; снять legacy-исключения .eslintignore; обновить README
+      DoD: /gallery и /tamagotchi доступны под сессией; эмо-котик и 3D-тамагочи работают без регрессий
+      (сцена, микрофон, музыка, сохранение с неймспейсом userId); Three.js не попадает на главную;
+      премиум-гейтинг на сервере; lint/build чисто; TASKS.md и REPORT.md обновлены.
 
 # Готово
 - [x] 6. P2.1 — Полнота Auth (регистрация, подтверждение email, выход, защита маршрутов) — старт

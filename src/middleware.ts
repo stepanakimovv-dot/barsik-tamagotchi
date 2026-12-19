@@ -41,6 +41,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Все пути, кроме статики Next и файлов с расширением (шрифты, изображения и т.п.).
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)'],
+  // Все пути, кроме статики Next и любых файлов с расширением (js, mid, шрифты, картинки и т.п.),
+  // которые должны отдаваться публично.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.[^/]*$).*)'],
 };
