@@ -1,3 +1,31 @@
+## 2026-12-19 (P0: гигиена репозитория — первый коммит Next.js; P1: подготовка миграции платежей)
+- Задача: P0 — проверить git и сделать первый коммит приложения; P1 (подготовка) — выдать SQL-миграцию
+  stripe_events/payments и инструкцию по SUPABASE_SERVICE_ROLE_KEY
+- Сделано: в .gitignore добавлены блоки Next.js (.next/, out/, next-env.d.ts), TypeScript
+  (*.tsbuildinfo) и stripe.exe (локальный бинарник Stripe CLI, 34.8 МБ); node_modules/ и .env.local
+  были в списке ранее. Первый коммит fc6b20f «Приложение Next.js: Supabase Auth, Stripe Checkout,
+  вебхук и SQL-миграция таблиц платежей» — 32 файла, 7494 вставки, рабочее дерево чистое.
+  Создана миграция supabase/migrations/20261219000000_init_payments.sql: stripe_events (id PK,
+  type, payload jsonb, created_at) и payments (id PK, user_id uuid → auth.users on delete set null,
+  price_key, amount, currency, status с CHECK in ('paid','failed'), payment_intent_id, created_at,
+  updated_at); индексы по type/created_at и user_id/status/created_at/payment_intent_id; триггер
+  set_updated_at; RLS включён на обеих таблицах (у stripe_events политик нет — доступ только у
+  service_role; у payments политика payments_select_own: user_id = auth.uid() для authenticated);
+  grants для service_role/authenticated. Скрипт идемпотентный, выполняется одной транзакцией
+- Результат: код приложения и миграция зафиксированы в git (ветка main, fc6b20f); миграция готова к
+  применению, но в БД не применена и ключ service_role не добавлен — Задача 5 остаётся открытой
+- Проверки: git status — чистое дерево; git check-ignore подтверждает исключение .next/, stripe.exe,
+  .env.local, tsconfig.tsbuildinfo, next-env.d.ts; subject коммита сверен по кодам символов
+  (1055,1088,1080,1083,1086 = «Приложи»), так как консоль искажала кириллицу
+- Проблемы: первый коммит создан с потерянным первым символом сообщения (транспорт команды съел «П») —
+  исправлено через git commit --amend -F с файлом сообщения; длинные русские строки в командах
+  PowerShell передаются ненадёжно; SQL-миграция не проверена на живой БД (нет доступа к Supabase)
+- Следующий шаг: после применения миграции и добавления SUPABASE_SERVICE_ROLE_KEY — реализовать
+  проверку записи вебхука (5.3) и серверную проверку /success по session_id (5.4)
+
+---
+
+
 ## 2026-12-19 (закрытие платежного контура: Supabase Auth + Stripe Checkout + Webhook)
 - Задача: закрыть подзадачу 4 (UI оплаты) — прогнать оплату end-to-end на реальных настройках и
   подтвердить интеграцию Supabase Auth + Stripe Checkout + Webhook

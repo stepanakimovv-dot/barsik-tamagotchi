@@ -1,17 +1,19 @@
 # Бэклог
-- [ ] 5. Данные: сохранение платежей и премиум-доступ (Supabase) — принята в спринт 2026-12-19,
-      старт заблокирован до добавления SUPABASE_SERVICE_ROLE_KEY и выполнения SQL-миграции
-  - [ ] 5.1. SQL-миграция таблиц stripe_events и payments (supabase/migrations/*_init_payments.sql) —
-        скрипт подготовлен, ждём выполнения в SQL Editor Supabase
+- (пусто; задачи P2 из принятого спринт-плана — полнота Auth и перенос продукта в App Router —
+  в TASKS.md не заведены, требуется отдельное согласование)
+
+# В работе
+- [ ] 5. Данные: сохранение платежей и премиум-доступ (Supabase) — старт 2026-12-19, приоритет P1
+      Блокер: без SUPABASE_SERVICE_ROLE_KEY и применённой SQL-миграции вебхук ничего не пишет
+      (getSupabaseAdminClient() → null, роут отвечает status: 'unconfigured')
+  - [ ] 5.1. SQL-миграция таблиц stripe_events и payments — скрипт готов:
+        supabase/migrations/20261219000000_init_payments.sql; ждём выполнения в SQL Editor Supabase
   - [ ] 5.2. SUPABASE_SERVICE_ROLE_KEY в .env.local (серверная переменная, без префикса NEXT_PUBLIC_) —
         инструкция по получению ключа выдана, ждём добавления
   - [ ] 5.3. Проверка записи вебхука: stripe listen → checkout.session.completed → строка в payments
         (status='paid', корректный user_id); повтор события → duplicate
   - [ ] 5.4. Гейтинг премиум-доступа + серверная проверка /success по session_id
         (stripe.checkout.sessions.retrieve, без доверия параметру URL)
-
-# В работе
-- (нет активных задач)
 
 # Готово
 - [x] 4. Client: UI оплаты (/src/app/page.tsx, /src/app/login, /src/app/success, /src/app/cancel) —
