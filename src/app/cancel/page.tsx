@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function CancelPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
       <h1 className="text-4xl font-bold tracking-tight text-red-600 sm:text-5xl">
         Оплата отменена
       </h1>

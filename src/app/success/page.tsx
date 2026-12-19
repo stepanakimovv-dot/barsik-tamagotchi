@@ -33,7 +33,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
 
   if (!confirmed) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
         <h1 className="text-4xl font-bold tracking-tight text-red-600 sm:text-5xl">
           Оплата не подтверждена
         </h1>
@@ -56,7 +56,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
   const premium = await hasPremiumAccess();
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
       <h1 className="text-4xl font-bold tracking-tight text-green-600 sm:text-5xl">
         Оплата успешна
       </h1>

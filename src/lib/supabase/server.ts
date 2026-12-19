@@ -87,3 +87,18 @@ export async function getAuthenticatedUserId(request?: Request): Promise<string 
 
   return bearerData.user.id;
 }
+
+/**
+ * Email авторизованного пользователя или null без авторизации.
+ * Используется в шапке сайта (src/components/site-header.tsx).
+ */
+export async function getAuthenticatedUserEmail(): Promise<string | null> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.auth.getUser();
+
+  if (error || !data.user) {
+    return null;
+  }
+
+  return data.user.email ?? null;
+}

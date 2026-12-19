@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
@@ -34,7 +35,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Вход</h1>
 
       <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
@@ -78,6 +79,13 @@ export default function LoginPage() {
           </p>
         )}
       </form>
+
+      <p className="text-sm text-gray-600">
+        Нет аккаунта?{' '}
+        <Link href="/register" className="font-medium underline">
+          Зарегистрироваться
+        </Link>
+      </p>
     </main>
   );
 }

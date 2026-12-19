@@ -1,3 +1,38 @@
+## 2026-12-19 (P2.1 — Полнота Auth: регистрация, подтверждение email, выход, защита маршрутов)
+- Задача: завести задачу 6 в TASKS.md и реализовать подзадачи 2.1.1–2.1.5 спринта P2.1 (только
+  email/пароль; email-подтверждение включено; открытая регистрация; middleware защищает всё, кроме
+  /login, /register, /success, /cancel, /api/stripe/webhook, /api/auth/callback)
+- Сделано: 2.1.1 src/app/register/page.tsx (форма email/пароль/повтор, signUp с emailRedirectTo =
+  <origin>/api/auth/callback, экран «Подтвердите email», проверка совпадения паролей); 2.1.2
+  src/app/api/auth/callback/route.ts (GET ?code= → exchangeCodeForSession → /, иначе
+  /login?error=confirm); 2.1.3 src/components/logout-button.tsx (signOut → /login + refresh);
+  2.1.4 src/middleware.ts + src/lib/supabase/middleware.ts (getMiddlewareAuth); 2.1.5
+  src/components/site-header.tsx (email + «Выйти» / «Войти») в layout.tsx, ссылка /login → /register
+- Результат: маршруты защищены на уровне middleware; сессия Supabase обновляется на каждом запросе
+  (refresh token rotation) в cookie-адаптере middleware; шапка показывает email авторизованного
+  пользователя и даёт выйти; зарегистрироваться можно по /register, подтвердить почту — по ссылке из
+  письма (callback обменивает code на сессию)
+- Проверки: npm run lint — «No ESLint warnings or errors»; npm run build — exit 0, в выводе появился
+  ƒ Middleware (89.3 kB), маршрут /register присутствует; dev без сессии: GET / → 307 /login;
+  /login,/register,/success,/cancel → 200; GET /api/auth/callback → 307 /login?error=confirm;
+  POST /api/stripe/checkout → 401 (контракт сохранён); POST /api/stripe/webhook → 400 (подпись)
+- Проблемы: (1) middleware.ts в корне проекта Next.js игнорирует при наличии каталога src/ — файл
+  перемещён в src/middleware.ts (первый прогон дал 200 вместо 307, после переноса — 307); (2) cookies()
+  из next/headers недоступен в middleware — сделан отдельный helper getMiddlewareAuth вместо прямого
+  вызова getAuthenticatedUserId; (3) для /api/* при отсутствии сессии возвращаю 401, а не редирект —
+  иначе HTML-страница логина подменяла бы JSON-ответ и ломала контракт checkout (401); (4) шапка над
+  контентом требовала перевода контейнеров страниц с min-h-screen на flex-1
+- Закрытие (2026-12-19, e2e нового пользователя, полный цикл): регистрация + подтверждение email +
+  вход; в шапке отображаются email и кнопка «Выйти»; «Выйти» редиректит на /login; / без сессии
+  редиректит на /login (middleware защищает маршруты); оплата новым пользователем прошла —
+  редирект на /success, вебхук зафиксировал checkout.session.completed, в payments строка со
+  status='paid' и корректным user_id. Redirect URL настроен в Supabase Dashboard. Задача 6 →
+  «Готово». Единый коммит P2.1 — все новые и изменённые файлы, включая .agent/TASKS.md и
+  .agent/REPORT.md
+- Следующий шаг: P2.2 — перенос галереи и 3D-тамагочи в App Router с применением hasPremiumAccess
+  (детальный план миграции vanilla JS + Three.js — см. отчёт/переписку)
+
+
 ## 2026-12-19 (платёжный контур закрыт полностью: Stripe Checkout + Webhook + Supabase Auth/БД + гейтинг премиума)
 - Задача: закрыть задачу 5 (Данные) — запись платежа в Supabase и выдача премиум-доступа; подтвердить
   полное замыкание контура Supabase Auth + Stripe Checkout + Webhook + БД + гейтинг

@@ -3,10 +3,35 @@
   в TASKS.md не заведены, требуется отдельное согласование)
 
 # В работе
-- (пусто — задача 5 закрыта 2026-12-19; следующая задача (спринт P2) ожидает согласования, см.
-  предложение по приоритетам в конце отчёта)
+- (пусто — задача 6 (P2.1) закрыта 2026-12-19; следующая задача P2.2 «Перенос продукта (галерея +
+  3D-тамагочи) в App Router» ожидает согласования плана)
 
 # Готово
+- [x] 6. P2.1 — Полнота Auth (регистрация, подтверждение email, выход, защита маршрутов) — старт
+      2026-12-19, приоритет P2 — ЗАКРЫТА 2026-12-19: e2e регистрации/авторизации пройден пользователем
+      Итог: вход только email/пароль (OAuth не подключён — по решению пользователя позже);
+      email-подтверждение включено; регистрация открытая. Новые файлы: src/app/register/page.tsx
+      (2.1.1 — signUp с emailRedirectTo=<origin>/api/auth/callback, экран «Подтвердите email»),
+      src/app/api/auth/callback/route.ts (2.1.2 — GET ?code= → exchangeCodeForSession → /, иначе
+      /login?error=confirm), src/components/logout-button.tsx (2.1.3 — signOut), 
+      src/middleware.ts + src/lib/supabase/middleware.ts (2.1.4 — getMiddlewareAuth),
+      src/components/site-header.tsx (2.1.5 — email + «Выйти»/«Войти»). Изменены: layout.tsx (шапка),
+      lib/supabase/server.ts (getAuthenticatedUserEmail), login/page.tsx (ссылка на /register),
+      page/login/register/success/cancel (min-h-screen → flex-1 под шапку)
+      Проверено пользователем end-to-end 2026-12-19 (новый пользователь, полный цикл): регистрация →
+      подтверждение email → вход; в шапке отображаются email и кнопка «Выйти»; «Выйти» выполняет
+      редирект на /login; middleware защищает маршруты — / без сессии редиректит на /login; оплата
+      новым пользователем прошла успешно — редирект на /success, вебхук зафиксировал
+      checkout.session.completed, в payments строка со status='paid'. Авто: lint — «No ESLint
+      warnings or errors»; build — exit 0,
+      ƒ Middleware (89.3 kB); GET / без сессии → 307 /login; /api/auth/callback без code → 307
+      /login?error=confirm; POST /api/stripe/checkout → 401; POST /api/stripe/webhook → 400
+      Особенности: middleware.ts обязателен в src/ (при наличии src/ Next игнорирует файл в корне);
+      getAuthenticatedUserId в middleware недоступен (нет cookies() из next/headers) — введён
+      getMiddlewareAuth с cookie-адаптером запрос→ответ; для /api/* при отсутствии сессии — 401, а не
+      редирект (сохранение контракта checkout 401)
+      DoD: регистрация → подтверждение email → вход → выход; неавторизованный доступ к защищённым
+      маршрутам редиректит на /login; npm run build без ошибок. — ВЫПОЛНЕНО
 - [x] 5. Данные: сохранение платежей и премиум-доступ (Supabase) — старт 2026-12-19, приоритет P1 —
       ЗАКРЫТА 2026-12-19: позитивный путь пройден пользователем end-to-end, платёжный контур замкнут
       Итог: SQL-миграция supabase/migrations/20261219000000_init_payments.sql применена в проекте
