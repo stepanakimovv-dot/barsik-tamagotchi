@@ -19,9 +19,10 @@ export async function SiteHeader() {
           <Link href="/gallery" className="hover:underline">
             Галерея
           </Link>
-          <Link href="/tamagotchi" className="hover:underline">
+          {/* Тамагочи грузим полноценной навигацией: 3D-скрипты инициализируются один раз на документ. */}
+          <a href="/tamagotchi" className="hover:underline">
             Тамагочи
-          </Link>
+          </a>
         </nav>
       </div>
 

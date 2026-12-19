@@ -1,3 +1,29 @@
+## 2026-12-19 (P2.2, подзадача 3.3 — перенос 3D-тамагочи в App Router)
+- Задача: перенести tamagotchi.html (Three.js r128 + cat3d.js + music.js + tamagotchi.js) в React без
+  изменения версии Three; отключить SSR для сцены; localStorage с неймспейсом userId + миграция
+- Сделано: src/components/tamagotchi/Tamagotchi.tsx — разметка с исходными id (скрипт ищет по id),
+  inline onclick → React-обработчики через call() → window-функции; скрипты грузятся цепочкой
+  next/script afterInteractive (onLoad: three → cat3d → music → tamagotchi) — порядок гарантирован.
+  src/components/tamagotchi/tamagotchi.css — стили из inline <style>, все селекторы под
+  .tamagotchi-root (глобальные html/body/* убраны; корень fixed inset:0). Страница
+  src/app/tamagotchi/page.tsx (server) читает userId и рендерит TamagotchiLoader (next/dynamic,
+  ssr:false). public/js/tamagotchi.js пропатчен: BASE_KEY + неймспейс по data-user-id на #scene,
+  миграция со старого ключа в load(). Навигация на /tamagotchi — полной загрузкой (<a>)
+- Результат: 3D-тамагочи монтируется на /tamagotchi, состояние хранится отдельно по пользователю,
+  Three.js не входит в бандл; страница защищена middleware
+- Проверки: node --check public/js/{tamagotchi,cat3d,music}.js — OK; npm run lint — чисто; npm run
+  build — exit 0, /tamagotchi = 1.32 kB (First Load 89.1 kB); GET /tamagotchi без сессии → 307 /login;
+  /js/*.js, /lib/three.min.js, /barbie_meow.mid → 200
+- Проблемы: (1) afterInteractive у next/script без гарантии порядка между скриптами — сделан
+  последовательный onLoad-чейн; (2) глобальные скрипты с const T/S переиздание при повторном
+  монтировании недопустимо → навигация на /tamagotchi полной загрузкой; (3) глобальный CSS из
+  компонента — заскоупили под .tamagotchi-root; (4) тамагочи — полноэкранная сцена, перекрывает
+  шапку приложения (как и в оригинале), возврат — по «← Галерея котиков»
+- Следующий шаг: ручная проверка пользователем (загрузка 3D-сцены, котик Барсик, действия
+  кормить/играть/гладить/мыть/спать, магазин, музыка (синтезатор/MIDI), интерьер, микрофон, тик
+  шкал, сохранение состояния под своим userId); затем подзадача 3.4 — серверный гейтинг премиума
+
+
 ## 2026-12-19 (P2.2, подзадача 3.2 — перенос эмо-котика из index.html в EmoCat.tsx)
 - Задача: перенести index.html (эмо-котик + галерея из 4 котов) в React-компонент с 'use client',
   инкапсулировать inline-скрипт в useEffect, безопасно работать с getUserMedia/AudioContext и

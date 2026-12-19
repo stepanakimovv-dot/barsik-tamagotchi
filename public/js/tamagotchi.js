@@ -1,7 +1,18 @@
 /* ===== tamagotchi.js — жизнь, забота, сохранение, микрофон, мини-игра ===== */
 'use strict';
 
-const KEY = 'barsik_tamagotchi_v1';
+const BASE_KEY = 'barsik_tamagotchi_v1';
+
+// Неймспейс по пользователю: id берём из data-user-id на #scene (его выставляет React-обёртка
+// Tamagotchi.tsx). Без него — старое поведение (общий ключ), что сохраняет совместимость.
+function tamaUserId() {
+  try {
+    const el = document.getElementById('scene');
+    return el && el.dataset ? String(el.dataset.userId || '') : '';
+  } catch (e) { return ''; }
+}
+const TAMA_UID = tamaUserId();
+const KEY = TAMA_UID ? BASE_KEY + ':' + TAMA_UID : BASE_KEY;
 
 const S = {
   hunger: 80, mood: 80, energy: 80, clean: 80,
@@ -33,7 +44,8 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    let raw = localStorage.getItem(KEY);
+    if (!raw && TAMA_UID) raw = localStorage.getItem(BASE_KEY); // миграция со старого общего ключа
     if (raw) {
       const d = JSON.parse(raw);
       Object.assign(S, d);

@@ -1,7 +1,14 @@
 # Бэклог
-- (пусто; задачи 6 (P2.1) и 7 (P2.2) заведены и приняты в работу. Будущее — реальный режим оплаты
-  (prod-ключи, prod-webhook, подписки/срок действия премиума) и гигиена репозитория; облачное
-  сохранение состояния тамагочи — отдельной задачей позже; всё требует отдельного согласования)
+- (открытых задач нет — задачи 6 (P2.1) и 7 (P2.2) заведены и приняты в работу)
+- P3 (требует согласования): реальный режим оплаты — prod-ключи, prod-webhook, подписки/срок
+  действия премиума
+- P3: защита статических ассетов тамагочи (three.min.js, cat3d.js, music.js, tamagotchi.js) на уровне
+  доступа — отдача через Route Handler с проверкой hasPremiumAccess() или подписанные URL. Сейчас
+  файлы в public/ публичны по прямому URL; гейтинг 3.4 защищает страницу и инициализацию сцены, но не
+  сами ассеты. В 3.4 НЕ включаем (решение пользователя 2026-12-19)
+- P3: облачное сохранение состояния тамагочи (Supabase) вместо localStorage
+- P3: гигиена репозитория — удаление дублей (cats.html, cats1_old.html, index.html, tamagotchi.html),
+  снятие legacy-исключений .eslintignore, обновление README, CI (lint+build)
 
 # В работе
 - [ ] 7. P2.2 — Перенос продукта (галерея + 3D-тамагочи) в App Router — старт 2026-12-19, приоритет P2
@@ -45,13 +52,49 @@
             GET /gallery без сессии → 307 /login. Типизация: Float32Array<ArrayBuffer>/
             Uint8Array<ArrayBuffer> (TS 5.7 generic) для AnalyserNode; rootEl из-за possibly-null в
             замыканиях
-      - [ ] 3.3 3D-тамагочи — src/components/tamagotchi/Tamagotchi.tsx ('use client') + динамический
+      - [x] 3.3 3D-тамагочи — src/components/tamagotchi/Tamagotchi.tsx ('use client') + динамический
             импорт с ssr:false; next/script (afterInteractive) в порядке three → cat3d → music →
             tamagotchi только на /tamagotchi; контейнер #scene через ref, init3D в useEffect, cleanup
             (стоп RAF, renderer.dispose, снять resize, удалить canvas); localStorage
             barsik_tamagotchi_v1:<userId> + миграция старого ключа
+            Сделано: разметка tamagotchi.html перенесена в Tamagotchi.tsx (все id сохранены — скрипт
+            ищет по id; inline onclick → React-обработчики через call(name,...) → window-функции).
+            Скрипты грузятся цепочкой next/script (afterInteractive) с onLoad: three → cat3d → music →
+            tamagotchi (порядок гарантирован; гипотетический параллельный afterInteractive мог бы
+            рассинхронизировать глобальные const T/S). Стили — src/components/tamagotchi/tamagotchi.css,
+            все селекторы под .tamagotchi-root (глобальные html/body/* заменены; корень fixed inset:0),
+            чтобы CSS не влиял на другие страницы. SSR отключён: страница серверная читает userId
+            (getAuthenticatedUserId) и рендерит <TamagotchiLoader>, который через next/dynamic(ssr:false)
+            монтирует сцену только в браузере. localStorage: public/js/tamagotchi.js пропатчен —
+            BASE_KEY + неймспейс по data-user-id на #scene (KEY = barsik_tamagotchi_v1:<userId>), в load()
+            миграция: если нового ключа нет — читаем старый общий. Скрипты самобутстрапятся (init3D($('scene'))
+            на загрузке), поэтому ручной init не нужен; при размонтировании вызывается window.stopMic().
+            Навигация на /tamagotchi — полной загрузкой (<a>, без client-роутинга), т.к. глобальные
+            скрипты инициализируются один раз на документ
+            Проверено 2026-12-19: node --check public/js/*.js — syntax OK; npm run lint — чисто;
+            npm run build — exit 0, /tamagotchi = 1.32 kB (First Load 89.1 kB), Three.js НЕ в бандле
+            (грузится скриптом из /lib/three.min.js); dev: GET /tamagotchi без сессии → 307 /login;
+            /js/*.js, /lib/three.min.js, /barbie_meow.mid → 200. Известное ограничение: тамагочи —
+            полноэкранная сцена (fixed inset:0), из-за навигации полной загрузкой; 3D-рендер и
+            персонаж требуют ручной проверки в браузере
       - [ ] 3.4 Гейтинг премиума — на сервере /tamagotchi (или премиум-раздела) через
             hasPremiumAccess(); без оплаты — заглушка + CTA на оплату
+            Решения (утверждены пользователем 2026-12-19):
+            - проверка строго в серверном src/app/tamagotchi/page.tsx до рендера:
+              Promise.all([getAuthenticatedUserId(), hasPremiumAccess()])
+            - при отказе — ЗАГЛУШКА (HTTP 200), НЕ redirect и НЕ 403 (обоснование: 200 для HTML-страницы,
+              нет потери контекста и петли редиректов)
+            - CTA — встроенная кнопка оплаты (POST /api/stripe/checkout тем же кодом, что на главной),
+              без перехода на главную
+            - при отказе в HTML-ответе НЕ должно быть ни разметки сцены (#scene и т.д.), ни
+              <Script src="/lib/three.min.js|/js/cat3d.js|/js/music.js|/js/tamagotchi.js">
+            - клиентской проверки как средства доступа нет; любая клиентская подсказка — только UX
+            - fail-safe: ошибка чтения payments → deny + console.error (уже в hasPremiumAccess)
+            - идентичность — из cookie-сессии (RLS payments_select_own, user_id = auth.uid()), не из
+              аргументов клиента; service_role для чтения не используется
+            - защита самих ассетов (Route Handler/подписанные URL) — вынесена в P3, в 3.4 не входит
+            DoD: без премиума — заглушка и отсутствие Script/#scene в HTML ответа; с премиумом — полная
+            сцена; lint/build чисто
       - [ ] 3.5 Уборка и README — удалить index.html, cats.html, cats1_old.html, tamagotchi.html,
             js/, lib/ после проверки переноса; снять legacy-исключения .eslintignore; обновить README
       DoD: /gallery и /tamagotchi доступны под сессией; эмо-котик и 3D-тамагочи работают без регрессий

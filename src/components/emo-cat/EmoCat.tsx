@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
 import './emo-cat.css';
 
 type Emotion = 'sleep' | 'purr' | 'meow' | 'hiss';
@@ -406,9 +405,10 @@ export function EmoCat() {
     <div ref={rootRef} className="emo-cat-root">
       <h1>Милашки-котики 🖤💔</h1>
 
-      <Link className="tama-link" href="/tamagotchi">
+      {/* Полная навигация: 3D-скрипты тамагочи инициализируются один раз на документ. */}
+      <a className="tama-link" href="/tamagotchi">
         🐱📟 Тамагочи Барсик — поиграть!
-      </Link>
+      </a>
 
       <section className="emo-cat-section">
         <h2>🎤 Эмо-котик Барсик слушает тебя</h2>

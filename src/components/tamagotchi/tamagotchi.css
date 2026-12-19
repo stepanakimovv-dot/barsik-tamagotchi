@@ -1,0 +1,401 @@
+/* Стили тамагочи, перенесённые из inline <style> tamagotchi.html.
+   Все селекторы ограничены корнем .tamagotchi-root (глобальные html/body/* из оригинала заменены),
+   чтобы правила не влияли на остальное приложение. Корень — фиксированный полноэкранный блок. */
+
+.tamagotchi-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #ff69b4, #ff1493);
+  color: #4a3a3a;
+  user-select: none;
+}
+
+.tamagotchi-root * {
+  box-sizing: border-box;
+}
+
+.tamagotchi-root #scene {
+  position: absolute;
+  inset: 0;
+}
+
+.tamagotchi-root #scene canvas {
+  display: block;
+}
+
+.tamagotchi-root .glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.tamagotchi-root #topbar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.tamagotchi-root #topbar > * {
+  pointer-events: auto;
+}
+
+.tamagotchi-root #catTitle {
+  padding: 10px 18px;
+}
+
+.tamagotchi-root #catTitle h1 {
+  font-size: 1.3rem;
+  color: #6a0dad;
+}
+
+.tamagotchi-root #catTitle .sub {
+  font-size: 0.8rem;
+  color: #8a5a6a;
+}
+
+.tamagotchi-root #backLink {
+  padding: 10px 16px;
+  text-decoration: none;
+  color: #d65a7a;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.tamagotchi-root #backLink:hover {
+  color: #c44a69;
+}
+
+.tamagotchi-root #stats {
+  position: fixed;
+  top: 80px;
+  left: 12px;
+  width: 210px;
+  padding: 14px;
+  z-index: 10;
+}
+
+.tamagotchi-root .stat {
+  margin-bottom: 10px;
+}
+
+.tamagotchi-root .stat:last-child {
+  margin-bottom: 0;
+}
+
+.tamagotchi-root .stat .row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  margin-bottom: 3px;
+}
+
+.tamagotchi-root .bar {
+  height: 12px;
+  background: #f3e0e4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tamagotchi-root .fill {
+  height: 100%;
+  width: 50%;
+  border-radius: 6px;
+  transition: width 0.4s, background 0.4s;
+}
+
+.tamagotchi-root #fillHunger { background: linear-gradient(90deg, #ffb347, #ff7e47); }
+.tamagotchi-root #fillMood { background: linear-gradient(90deg, #ff8fab, #ff1493); }
+.tamagotchi-root #fillEnergy { background: linear-gradient(90deg, #6a9fb5, #4a7a9b); }
+.tamagotchi-root #fillClean { background: linear-gradient(90deg, #7ecfc0, #4aa896); }
+.tamagotchi-root .fill.low { background: linear-gradient(90deg, #ff6b6b, #c0392b) !important; }
+
+.tamagotchi-root #friend {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #e8c8d0;
+  font-size: 0.8rem;
+  color: #8a3a4a;
+}
+
+.tamagotchi-root #friend .fname {
+  font-weight: bold;
+  color: #6a0dad;
+}
+
+.tamagotchi-root #friendBar {
+  margin-top: 4px;
+  height: 8px;
+  background: #f3e0e4;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.tamagotchi-root #friendFill {
+  height: 100%;
+  background: linear-gradient(90deg, #d65a7a, #6a0dad);
+  transition: width 0.5s;
+}
+
+.tamagotchi-root #actions {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 10px 14px;
+  z-index: 10;
+  max-width: 96vw;
+}
+
+.tamagotchi-root #actions button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 14px;
+  background: #d65a7a;
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+  font-family: inherit;
+}
+
+.tamagotchi-root #actions button:hover { background: #c44a69; transform: translateY(-2px); }
+.tamagotchi-root #actions button:active { transform: scale(0.95); }
+.tamagotchi-root #actions button:disabled { background: #c5b0b6; cursor: not-allowed; transform: none; }
+.tamagotchi-root #actions button.listening { background: #6a9fb5 !important; }
+.tamagotchi-root #actions button.sleeping { background: #4a6a8a !important; }
+.tamagotchi-root #actions button.shop-on { background: #6a0dad !important; }
+.tamagotchi-root #actions button.music-on { background: #4aa896 !important; }
+.tamagotchi-root #actions button.room-on { background: #d4af37 !important; color: #4a3a00; }
+
+/* Магазин */
+.tamagotchi-root #shopPanel {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  z-index: 12;
+  width: min(560px, 94vw);
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.tamagotchi-root #shopPanel.open { display: flex; }
+.tamagotchi-root #shopPanel h3 { color: #6a0dad; font-size: 1.05rem; margin-bottom: 4px; }
+.tamagotchi-root #shopPanel .coins { font-size: 0.85rem; color: #8a5a6a; margin-bottom: 6px; }
+
+.tamagotchi-root .shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.tamagotchi-root .shop-item {
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid #f0d0d8;
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.tamagotchi-root .shop-item:hover { border-color: #d65a7a; transform: translateY(-2px); }
+.tamagotchi-root .shop-item .ic { font-size: 1.8rem; }
+.tamagotchi-root .shop-item .nm { font-size: 0.85rem; color: #6a0dad; font-weight: bold; }
+.tamagotchi-root .shop-item .pr { font-size: 0.75rem; color: #8a5a6a; margin: 3px 0 6px; }
+
+.tamagotchi-root .shop-item button {
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  background: #d65a7a;
+  color: white;
+  font-size: 0.8rem;
+  font-family: inherit;
+}
+
+.tamagotchi-root .shop-item button:hover { background: #c44a69; }
+.tamagotchi-root .shop-item button.worn { background: #4aa896; }
+.tamagotchi-root .shop-item button:disabled { background: #c5b0b6; cursor: not-allowed; }
+
+/* Музыка */
+.tamagotchi-root #musicPanel {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  z-index: 12;
+}
+
+.tamagotchi-root #musicPanel.open { display: flex; }
+.tamagotchi-root #musicPanel .row { display: flex; gap: 8px; align-items: center; }
+
+.tamagotchi-root #musicPanel button {
+  padding: 7px 12px;
+  border: 2px solid #4aa896;
+  border-radius: 10px;
+  background: white;
+  color: #2a7a6a;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.tamagotchi-root #musicPanel button:hover { background: #e0f5f0; }
+.tamagotchi-root #musicPanel button.sel { background: #4aa896; color: white; }
+
+/* Интерьер */
+.tamagotchi-root #roomPanel {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  z-index: 12;
+  width: min(520px, 94vw);
+}
+
+.tamagotchi-root #roomPanel.open { display: flex; }
+.tamagotchi-root #roomPanel h3 { color: #8a6a00; font-size: 1.05rem; }
+.tamagotchi-root .room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.tamagotchi-root .room-card {
+  border: 3px solid #f0e0b0;
+  border-radius: 16px;
+  padding: 12px;
+  cursor: pointer;
+  text-align: center;
+  background: #fffdf7;
+  transition: transform 0.15s, border-color 0.2s;
+}
+
+.tamagotchi-root .room-card:hover { transform: translateY(-3px); border-color: #d4af37; }
+.tamagotchi-root .room-card.sel { border-color: #d4af37; box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.3) inset; }
+.tamagotchi-root .room-card .em { font-size: 1.7rem; }
+.tamagotchi-root .room-card .tt { font-weight: bold; color: #8a6a00; font-size: 0.9rem; }
+.tamagotchi-root .room-card .ds { font-size: 0.72rem; color: #8a7a5a; margin-top: 3px; }
+
+.tamagotchi-root #foodMenu {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 8px;
+  padding: 10px;
+  z-index: 11;
+}
+
+.tamagotchi-root #foodMenu.open { display: flex; }
+
+.tamagotchi-root #foodMenu button {
+  padding: 8px 12px;
+  border: 2px solid #d65a7a;
+  border-radius: 12px;
+  background: white;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.tamagotchi-root #foodMenu button:hover { background: #ffe5ec; }
+
+.tamagotchi-root #thought {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font-size: 1.05rem;
+  color: #8a3a4a;
+  font-weight: bold;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+  z-index: 9;
+  max-width: 80vw;
+  text-align: center;
+}
+
+.tamagotchi-root #thought.show { opacity: 1; }
+
+.tamagotchi-root #toasts {
+  position: fixed;
+  top: 80px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.tamagotchi-root .toast {
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  color: #6a0dad;
+  font-weight: bold;
+  animation: toastIn 0.4s ease-out, toastOut 0.4s ease-in 3.2s forwards;
+  max-width: 260px;
+}
+
+@keyframes toastIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toastOut { to { transform: translateX(40px); opacity: 0; } }
+
+.tamagotchi-root #hint {
+  position: fixed;
+  bottom: 14px;
+  left: 12px;
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  color: #7a5a5a;
+  z-index: 10;
+  max-width: 200px;
+}
+
+.tamagotchi-root #micStatus { font-size: 0.75rem; color: #6a0dad; margin-top: 4px; }
+
+.tamagotchi-root #nightVeil {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 10, 40, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s;
+  z-index: 5;
+}
+
+.tamagotchi-root #nightVeil.on { opacity: 1; }
+
+@media (max-width: 640px) {
+  .tamagotchi-root #stats { width: 160px; top: 70px; padding: 10px; }
+  .tamagotchi-root #hint { display: none; }
+  .tamagotchi-root #actions button { padding: 8px 10px; font-size: 0.85rem; }
+}
