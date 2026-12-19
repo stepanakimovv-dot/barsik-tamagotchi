@@ -8,3 +8,23 @@ _*.py
 _*.txt
 __pycache__/
 *.pyc
+
+# Переменные окружения (Next.js)
+.env.local
+.env*.local
+
+# Node.js
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# TypeScript
+*.tsbuildinfo
+
+# Локальные бинарники Stripe CLI
+stripe.exe
+
+

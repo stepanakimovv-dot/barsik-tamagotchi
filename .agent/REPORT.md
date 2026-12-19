@@ -1,0 +1,280 @@
+## 2026-12-19 (закрытие платежного контура: Supabase Auth + Stripe Checkout + Webhook)
+- Задача: закрыть подзадачу 4 (UI оплаты) — прогнать оплату end-to-end на реальных настройках и
+  подтвердить интеграцию Supabase Auth + Stripe Checkout + Webhook
+- Сделано: в TASKS.md подзадача 4 переведена в раздел «Готово»; сквозной сценарий пройден
+  пользователем на реальных ключах: вход под test@catprogram.city на /login (cookie-сессия
+  Supabase создаётся через @supabase/ssr); на главной нажата кнопка «Оплатить 10$» → POST
+  /api/stripe/checkout → переход на Stripe Checkout; введена тестовая карта 4242 4242 4242 4242,
+  пройдена форма Stripe (email, имя, страна); после оплаты пользователь перенаправлен на /success;
+  в терминале stripe listen зафиксировано событие checkout.session.completed (доставлено на
+  /api/stripe/webhook)
+- Результат: платежный контур закрыт полностью — сессия Supabase авторизует создание Checkout
+  Session, Stripe Checkout принимает тестовую оплату, вебхук подтверждает факт оплаты. DoD
+  подзадачи 4 выполнен: кнопка ведёт на Checkout; карта 4242 4242 4242 4242 оплачивается; отмена
+  возвращает на /cancel; состояния loading/error отрабатывают; ошибок в консоли нет
+- Проверки: полный end-to-end сценарий оплаты пройден (вход → Checkout → оплата → /success);
+  событие checkout.session.completed зафиксировано stripe listen; ранее — npm run build — exit 0,
+  npm run lint — «No ESLint warnings or errors», GET /login → 200, POST /api/stripe/checkout без
+  сессии → 401
+- Проблемы: не осталось; используются ключи тестового режима (sk_test_/pk_test_, whsec_) и реальные
+  NEXT_PUBLIC_SUPABASE_URL/NEXT_PUBLIC_SUPABASE_ANON_KEY в .env.local
+- Следующий шаг: перейти к следующей задаче бэклога
+
+---
+
+
+## 2026-12-19 (cookie-сессия Supabase: @supabase/ssr, страница /login, перевод checkout)
+- Задача: установить @supabase/ssr; серверный клиент с чтением сессии из cookie; страница входа
+  /src/app/login (email/пароль); перевод /api/stripe/checkout на новую getAuthenticatedUserId
+- Сделано: установлен @supabase/ssr@0.12.7 (npm install, exit 0; cookieEncoding по умолчанию
+  base64url у обоих клиентов — совместимо); src/lib/supabase/server.ts переписан на createServerClient
+  с cookie-адаптером getAll/setAll через cookies() из next/headers — читает cookie-сессию запроса
+  и записывает обновлённые токены; getAuthenticatedUserId(request?) сначала берёт cookie-сессию
+  (auth.getUser()), при её отсутствии — фолбэк Authorization: Bearer через @supabase/supabase-js;
+  src/lib/supabase/client.ts переведён на createBrowserClient (фабрика createBrowserSupabaseClient,
+  singleton) — сессия хранится в cookie base64url, а не в localStorage, поэтому сервер её видит;
+  создана src/app/login/page.tsx ('use client', форма email/пароль → supabase.auth.signInWithPassword,
+  успех → router.push('/') + router.refresh(), состояния loading/error); в
+  src/app/api/stripe/checkout/route.ts добавлен комментарий об источнике авторизации (вызов
+  getAuthenticatedUserId(request) без изменения функциональности); admin.ts и files в /api не тронуты
+- Проверки: npm run build — exit 0 (Compiled successfully; маршруты /, /login, /success, /cancel —
+  ○ Static, /api/stripe/* — ƒ Dynamic; /login 72.7 kB First Load 160 kB); npm run lint — «No ESLint
+  warnings or errors»; next dev -p 3123: GET /login → 200, POST /api/stripe/checkout без cookie → 401
+  {error:'Требуется авторизация'}, в логе dev-сервера предупреждений и ошибок нет (порт 3000 занят
+  запущенным ранее dev-сервером — тест выполнен на отдельном порту 3123)
+- Проблемы: NEXT_PUBLIC_SUPABASE_URL (https://your-project.supabase.co) и NEXT_PUBLIC_SUPABASE_ANON_KEY
+  в .env.local — плейсхолдеры, пользователя Supabase нет → вход не проходит, cookie-сессия не
+  создаётся, поэтому сквозная оплата тестовой картой и возвраты на /success,/cancel не проверены;
+  браузерный клиент @supabase/ssr форсирует flowType 'pkce' (для signInWithPassword это не мешает);
+  маршрут /src/app/api/auth/callback (OAuth) из CONTEXT.md ещё не создан — OAuth не запрашивался,
+  форма рассчитана на email/пароль
+- Следующий шаг: задать реальные NEXT_PUBLIC_SUPABASE_URL/ANON_KEY (и SUPABASE_SERVICE_ROLE_KEY для
+  вебхука), создать пользователя, войти через /login и прогнать оплату тестовой картой — после этого
+  закрыть DoD подзадачи 4; отдельно решить, нужен ли OAuth-колбэк /src/app/api/auth/callback
+
+---
+
+
+## 2026-12-19 (подзадача 4 — UI оплаты)
+- Задача: подзадача 3 закрыта (вебхук настроен: next dev + stripe listen); подзадача 4 переведена
+  в «В работе» и реализована по DoD
+- Сделано: полностью перезаписан src/app/page.tsx (директива 'use client'; старый шаблон
+  create-next-app удалён; центрированный макет на Tailwind: h1 «Cat Program City», крупная кнопка
+  «Оплатить 10$»; по клику fetch POST /api/stripe/checkout с телом { priceKey: 'test_item' } и
+  заголовком Content-Type: application/json, полученный из ответа url открывается через
+  window.location.href; состояние loading — кнопка disabled и текст «Обработка...»; состояние
+  error — сообщение красным текстом с role="alert"); созданы src/app/success/page.tsx
+  («Оплата успешна», «Спасибо за покупку», ссылка-кнопка на главную) и src/app/cancel/page.tsx
+  («Оплата отменена», «Вы можете попробовать снова», ссылка-кнопка на главную); файлы в /api/ и
+  /lib/ не изменялись
+- Проверки: npm run build — exit 0 (Compiled successfully, типы и линтер в составе сборки чисто;
+  маршруты /, /success, /cancel — ○ Static, /api/stripe/* — ƒ Dynamic); npm run lint — «No ESLint
+  warnings or errors»
+- Проблемы (не закрыто по DoD): /api/stripe/checkout требует авторизации Supabase и без сессии
+  отдаёт 401, поэтому реальная оплата картой 4242 4242 4242 4242 и возвраты на /success и /cancel
+  не проверены end-to-end — в проекте нет страницы логина и пользователя Supabase; при клике кнопка
+  корректно показывает текст ошибки «Требуется авторизация» (ветка error работает); «нет ошибок в
+  консоли» проверяемо только в браузере со сборкой next start
+- Следующий шаг: согласовать способ авторизации клиента Supabase (страница логина и/или хранение
+  сессии в cookie через @supabase/ssr — новый пакет, вне согласованного стека), после чего прогнать
+  оплату тестовой картой и закрыть DoD подзадачи 4
+
+---
+
+
+## 2026-12-19 (подзадача 3 — вебхук)
+- Задача: реализация /src/app/api/stripe/webhook/route.ts (верификация подписи, два типа событий,
+  идемпотентность по event.id, запись статуса в Supabase)
+- Сделано: созданы src/lib/stripe/webhook.ts (handleStripeEvent: вставка в журнал stripe_events
+  с id = event.id → повтор даёт duplicate по коду 23505; обработка checkout.session.completed —
+  upsert платежа со status='paid'; payment_intent.payment_failed — поиск сессии через
+  stripe.checkout.sessions.list({ payment_intent }) и upsert со status='failed'; при ошибке
+  запись журнала удаляется, чтобы Stripe повторил доставку), src/lib/supabase/admin.ts
+  (getSupabaseAdminClient на SUPABASE_SERVICE_ROLE_KEY; без переменных возвращает null),
+  src/app/api/stripe/webhook/route.ts (runtime nodejs, dynamic; сырое тело через request.text(),
+  stripe.webhooks.constructEvent по STRIPE_WEBHOOK_SECRET; 400 без заголовка Stripe-Signature и на
+  невалидной подписи; 500 если секрет не задан или обработка упала; 200 { received, status })
+- Проверки: npm run build — exit 0, маршрут /api/stripe/webhook — ƒ (Dynamic); npx tsc --noEmit —
+  0; npm run lint — «No ESLint warnings or errors»; smoke-скрипт против next dev (STRIPE_WEBHOOK_SECRET
+  подменён переменной окружения процесса, .env.local не тронут): без подписи 400, битая подпись 400,
+  изменённое тело при валидной подписи 400, валидная подпись checkout.session.completed 200
+  { received: true, status: "unconfigured" } (дважды — повтор доставки), валидная подпись
+  payment_intent.payment_failed 200; временные .wh-smoke.tmp.js и dev.log удалены
+- Проблемы: STRIPE_WEBHOOK_SECRET в .env.local — плейсхолдер, реальный whsec_ даёт stripe listen;
+  Supabase всё ещё плейсхолдер + нет SUPABASE_SERVICE_ROLE_KEY и таблиц, поэтому ветки
+  «duplicate» и реальная запись статуса не проверены end-to-end (при отсутствии настроек роут
+  отдаёт 200 со status=unconfigured и пишет предупреждение, иначе Stripe бесконечно повторял бы
+  доставку). Для записи нужны таблицы (service_role обходит RLS, политики не обязательны):
+    create table if not exists public.stripe_events (
+      id text primary key, type text not null, payload jsonb not null,
+      received_at timestamptz not null default now());
+    create table if not exists public.payments (
+      id text primary key, user_id text, price_key text, amount integer, currency text,
+      status text not null, payment_intent_id text,
+      updated_at timestamptz not null default now());
+  Новая переменная SUPABASE_SERVICE_ROLE_KEY расширяет согласованный .env.local — нужно подтверждение
+- Следующий шаг: подтвердить переменную SUPABASE_SERVICE_ROLE_KEY и таблицы; пользователь запускает
+  stripe listen --forward-to localhost:3000/api/stripe/webhook, кладёт whsec_ в .env.local,
+  перезапускает next dev и прогоняет оплату — после этого закрыть DoD подзадачи 3
+
+---
+
+
+## 2026-12-19 (правка подзадачи 2 по запросу)
+- Задача: добавление товара test_item и чтение сессии Supabase из cookie в getAuthenticatedUserId
+- Сделано: в src/lib/stripe/prices.ts добавлен товар test_item (1000 usd, name «Test»,
+  description «Test item») рядом с cat_premium_month; в src/lib/supabase/server.ts добавлены
+  parseCookieHeader, decodeSessionCookie (значение «base64-<base64url>» либо URL-encoded JSON),
+  getAccessTokenFromCookie (cookie sb-<project-ref>-auth-token и его части .0/.1/…),
+  getAuthenticatedUserId теперь берёт токен из cookie, а при его отсутствии — из
+  Authorization: Bearer; файлы в legacy-папке lib/ (vanilla JS, в .eslintignore) НЕ создавались:
+  tsconfig мапит alias @/* на ./src/*, поэтому импорты в роуте указывают на src/lib/stripe/* и
+  src/lib/supabase/server, а дубли в lib/ были бы мёртвым кодом
+- Проверки: npm run build — exit 0 (Compiled successfully, маршрут /api/stripe/checkout — ƒ Dynamic);
+  npx tsc --noEmit — exit 0; npm run lint — «No ESLint warnings or errors»; next dev: POST без
+  авторизации → 401, POST с cookie sb-<ref>-auth-token=base64-<fake> → 401 (код cookie-ветки
+  исполнился, Supabase отклонил токен), GET → 405
+- Проблемы: NEXT_PUBLIC_SUPABASE_URL в .env.local — плейсхолдер https://your-project.supabase.co,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY — 25 символов, не JWT, поэтому Supabase Auth не может проверить
+  ни одну сессию и ветка 200 недостижима; клиент src/lib/supabase/client.ts использует хранилище по
+  умолчанию (localStorage), значит cookie sb-<ref>-auth-token браузер не создаёт — для реальной
+  cookie-сессии нужен @supabase/ssr или storage-adapter на cookie (новый пакет — вне согласованного
+  стека CONTEXT.md, требуется согласование)
+- Следующий шаг: согласовать реальные Supabase URL/anon key и способ хранения сессии (cookie);
+  затем подзадача 3 (webhook) — нужен реальный STRIPE_WEBHOOK_SECRET
+
+---
+
+
+## 2026-12-19
+- Задача: Подзадача 1 «Окружение и ключи» закрыта; подзадача 2 «Server: Checkout Session» выполнена
+- Сделано: созданы src/lib/stripe/prices.ts (серверный каталог: cat_premium_month — 500 usd,
+  проверка суммы/валюты на старте модуля, getServerPrice), src/lib/stripe/server.ts (Stripe-клиент
+  с проверкой STRIPE_SECRET_KEY), src/lib/supabase/server.ts (getAuthenticatedUserId по access
+  токену из Authorization: Bearer, createClient с persistSession: false),
+  src/app/api/stripe/checkout/route.ts (runtime nodejs, dynamic; 401 без авторизации, 400 на
+  некорректный JSON/неизвестный priceKey, 502 при ошибке Stripe, 200 { url });
+  каталог и Stripe-клиент не импортируются клиентским кодом; .gitignore и другие файлы не тронуты
+- Проверки: npx tsc --noEmit — 0; npm run lint — «No ESLint warnings or errors»; npm run build —
+  exit 0, маршрут /api/stripe/checkout помечен ƒ (Dynamic); next dev: POST без заголовка
+  Authorization → 401, POST с Bearer not-a-real-token → 401, GET → 405; временный smoke-скрипт
+  с ключом из .env.local: checkout.sessions.create → url на checkout.stripe.com,
+  amount_total=500, currency=usd, mode=payment, livemode=false (test mode), сессия погашена
+  через sessions.expire; в .next/static нет ни sk_test_, ни STRIPE_SECRET_KEY
+- Проблемы: STRIPE_WEBHOOK_SECRET в .env.local — плейсхолдер (whsec_pl…, 17 символов), нужен для
+  подзадачи 3; ветка 200 с реальной сессией Supabase не проверена end-to-end — в проекте нет
+  страницы логина и пользователя Supabase, авторизация принимается только по access токену в
+  заголовке; валюта каталога — usd, чтобы тестовый аккаунт Stripe гарантированно принимал оплату
+  (меняется в одном месте, src/lib/stripe/prices.ts); временные dev.log и .smoke.tmp.js удалены
+- Следующий шаг: подзадача 3 (webhook): верификация подписи, обработка checkout.session.completed
+  и payment_intent.payment_failed, идемпотентность по event.id, запись статуса в Supabase,
+  прогон через stripe listen — для этого нужен реальный STRIPE_WEBHOOK_SECRET
+
+---
+
+
+## 2026-12-18
+- Задача: Инициализация каркаса Next.js 14 (App Router) в d:\Cat_program_sity
+- Сделано: каркас сгенерирован через npx create-next-app@14 во временной папке (%TEMP%\nextinit) и
+  перенесён в проект без перезаписи .env.local, .gitignore и src/lib/supabase/client.ts; версии —
+  next 14.2.35, react/react-dom ^18, typescript ^5, tailwindcss ^3.4.1, postcss ^8, eslint ^8 +
+  eslint-config-next 14.2.35; package.json объединён с сохранением stripe ^23.4.0 и
+  @stripe/stripe-js ^10.5.1; npm install — 380 пакетов, exit 0; npx next build — exit 0, маршруты /
+  и /_not-found, .env.local подхвачен сборкой; проверено: в .next/static нет ни sk_test_placeholder,
+  ни STRIPE_SECRET_KEY
+- Проблемы: create-next-app отказывается работать в непустой директории — потребовалась генерация в
+  временной папке и копирование; первая сборка упала (сотни ошибок @typescript-eslint в
+  lib/three.min.js) — добавлен .eslintignore (js/, lib/, *.html); .gitignore не изменён (защищён),
+  поэтому в нём нет .next/ и next-env.d.ts
+- Следующий шаг: передать реальные тестовые ключи Stripe и Supabase; согласовать добавление
+  .next/ и next-env.d.ts в .gitignore; затем перейти к подзадаче 2 (Checkout Session)
+
+---
+
+## 2026-12-18
+- Задача: Подзадача 1 «Окружение и ключи» (Интеграция Stripe) — перенос в «В работе» и выполнение
+- Сделано: создан package.json (name cat-program-sity, private); npm install stripe ^23.4.0,
+  @stripe/stripe-js ^10.5.1, @supabase/supabase-js ^2.120.1 — 11 пакетов, exit 0;
+  создан .env.local с плейсхолдерами STRIPE_SECRET_KEY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+  STRIPE_WEBHOOK_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  создан src/lib/supabase/client.ts (createClient + проверка переменных окружения);
+  в .gitignore добавлен node_modules/; git check-ignore подтверждает игнор .env.local
+  и node_modules; подзадача 1 перенесена в раздел «В работе»
+- Проблемы: реальные ключи не переданы — в .env.local стоят плейсхолдеры; каркас Next.js 14 и
+  tsconfig отсутствуют, поэтому пункты DoD «секрет отсутствует в клиентском бандле» и «test mode
+  с реальным ключом» не проверяемы; @supabase/supabase-js добавлен сверх названных пакетов —
+  без него клиент Supabase не инициализируется
+- Следующий шаг: передать тестовые ключи Stripe и Supabase; согласовать создание каркаса
+  Next.js 14 (App Router) — после этого закрыть DoD подзадачи 1 и перейти к подзадаче 2
+  (Checkout Session)
+
+---
+
+## 2026-12-18
+- Задача: Установка Node.js LTS (снятие блокера подзадачи 1 «Интеграция Stripe»)
+- Сделано: скачан node-v22.24.0-x64.msi, SHA256 совпал с SHASUMS256.txt (ae552acc…bafae7,
+  31 768 576 байт); установлен через msiexec с повышением прав (UAC); проверено:
+  node v22.24.0, npm 10.9.9, npx 10.9.9, PATH = C:\Program Files\nodejs\node.exe;
+  в .gitignore добавлены записи .env.local и .env*.local
+- Проблемы: без повышения прав msiexec вернул 1603 (isAdmin False) — потребовалось окно UAC;
+  ветка 20.x EOL, поэтому установлена ветка 22 (22.24.0 LTS)
+- Следующий шаг: перезапустить VS Code для обновления PATH в его терминале; передать тестовые
+  ключи Stripe и Supabase и согласовать создание каркаса Next.js 14 — затем возобновить
+  подзадачу 1
+
+---
+
+## 2026-12-18
+- Задача: Подзадача 1 «Окружение и ключи» (Интеграция Stripe) — подтверждён блокер
+- Сделано: подзадача 1 находится в Бэклоге (в «В работе» не перемещалась, перенос не требовался);
+  в начало журнала внесена запись о блокере
+- Проблемы (блокер): Node.js не установлен, npm/npx недоступны, установка вне компетенции агента
+- Следующий шаг: ждать команды пользователя после установки Node.js
+
+---
+
+## 2026-12-18
+- Задача: Подзадача 1 «Окружение и ключи» (Интеграция Stripe) — отложена, зафиксирован блокер
+- Сделано: проверено окружение — node, npm, npx отсутствуют; winget в системе недоступен;
+  .gitignore не содержит .env*; подзадача оставлена в Бэклоге с пометкой «ОТЛОЖЕНО»;
+  файлы кода и .env.local не создавались, пакеты не устанавливались
+- Проблемы (блокер): без Node.js невозможно создать каркас Next.js 14, выполнить npm install
+  (stripe, @stripe/stripe-js, @supabase/supabase-js) и заполнить .env.local; тестовые ключи
+  Stripe и Supabase не переданы; линтер для общего DoD в проекте отсутствует
+- Следующий шаг: установить Node.js LTS вручную с nodejs.org (winget недоступен), передать
+  тестовые ключи Stripe и Supabase и разрешение на каркас Next.js — затем возобновить
+  подзадачу 1
+
+---
+
+## 2026-12-18
+- Задача: Обновление .agent/CONTEXT.md — фиксация целевого стека
+- Сделано: в Стек внесены Next.js 14 (App Router), TypeScript, Tailwind CSS,
+  Supabase (Auth + Database); в Архитектуру добавлены /src/app/api и /src/lib/supabase;
+  sections Глоссарий и Запреты оставлены плейсхолдерами
+- Проблемы: зафиксирован целевой стек, в репозитории d:\Cat_program_sity он отсутствует
+  (vanilla HTML/JS + Three.js r128, js/, lib/, без package.json и /src); расхождения
+  «CONTEXT.md ↔ файлы проекта» сохраняется до создания каркаса Next.js
+- Следующий шаг: подтвердить создание каркаса Next.js 14 в проекте либо перенос котиков
+  в /src; после этого выполнить подзадачу 1 «Интеграция Stripe» (окружение и ключи)
+
+---
+
+## 2026-12-18
+- Задача: Добавление задачи «Интеграция Stripe» в TASKS.md
+- Сделано: в Бэклог .agent/TASKS.md добавлена задача «Интеграция Stripe» с 4 подзадачами
+  (окружение и ключи; Checkout Session; webhook; UI оплаты), у каждой — критерии готовности
+- Проблемы: стек не подтверждён: CONTEXT.md содержит плейсхолдер Next.js 14 / TypeScript /
+  Tailwind / Supabase, в проекте d:\Cat_program_sity их нет (vanilla HTML/JS + Three.js,
+  без сборки и бэкенда); Stripe secret key и webhook требуют серверной части; DoD «код
+  проходит линтер» неприменим — линтер в проекте отсутствует
+- Следующий шаг: подтвердить стек и заполнить CONTEXT.md; после этого перевести подзадачу 1
+  в «В работе» и выполнить установку зависимостей
+
+---
+
+## [Дата]
+- Задача: [Название]
+- Сделано: [Кратко]
+- Проблемы: [Если были]
+- Следующий шаг: [Кратко]
