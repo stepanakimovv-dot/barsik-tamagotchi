@@ -1,3 +1,72 @@
+## 2026-12-19 (P1 закрыт: 5.3 — вебхук пишет 'paid' в payments; 5.4 — /success подтверждает оплату через Stripe)
+- Задача: 5.3 — запись платежа в payments со статусом 'paid' + идемпотентность; 5.4 — серверная проверка
+  /success через stripe.checkout.sessions.retrieve и гейтинг премиум-доступа
+- Сделано: блокер 5.3 снят на стороне Supabase — диагностика (information_schema.tables) показала пустой
+  результат, т.е. первый прогон миграции ушёл в другой проект; повторный прогон
+  supabase/migrations/20261219000000_init_payments.sql в проекте ztqcyhygormjxcilextw создал
+  public.payments и public.stripe_events с включённым RLS (самопроверка скрипта — 2 + 2 строки).
+  src/lib/stripe/webhook.ts намеренно не менялся (уже писал status: 'paid'). 5.4 — новые
+  src/lib/stripe/access.ts (retrievePaidSession: оплата только при payment_status === 'paid',
+  checkoutSessionUserId) и src/lib/supabase/payments.ts (hasPremiumAccess, getCurrentUserPayments —
+  чтение через cookie-клиент под RLS payments_select_own); src/app/success/page.tsx стала
+  async-серверной: session_id из searchParams → Stripe → сверка владельца сессии с
+  getAuthenticatedUserId(), иначе «Оплата не подтверждена»
+- Результат: 5.3 и 5.4 закрыты; оплата фиксируется в БД и подтверждается серверно (не по URL)
+- Проверки: POST подписанного checkout.session.completed → 200 {"received":true,"status":"processed"};
+  повтор → 200 {"received":true,"status":"duplicate"}; GET /rest/v1/payments → строка
+  cs_test_smoke_1797650654801 (user_id=1a74ff41-e403-49da-b503-49fc803d4eab, price_key=test_item,
+  amount=1000, currency=usd, status=paid, payment_intent_id=pi_smoke_1797650654801); GET
+  /rest/v1/stripe_events → evt_smoke_1797650654801; тестовые строки удалены (DELETE → 200);
+  npm run lint — «No ESLint warnings or errors»; npm run build — exit 0 (/success — ƒ Dynamic);
+  GET /success → 200 «Оплата не подтверждена»; GET /success?session_id=cs_test_does_not_exist → 200
+  та же страница (StripeInvalidRequestError перехвачен)
+- Проблемы: (1) первый прогон миграции ушёл в другой проект Supabase → PGRST205; лечится повторным
+  прогоном в нужном проекте (сделано). (2) разовый 500 на /success — от одновременного запуска
+  npm run build и dev-сервера (общий каталог .next): не совмещать. (3) разовый скрипт верификации
+  _smoke_webhook.mjs удалён после проверки и в репозитории не хранится
+- Следующий шаг: ручная проверка позитивного пути пользователем — вход под test@catprogram.city,
+  оплата картой 4242 4242 4242 4242, на /success ожидается страница с товаром, суммой и признаком
+  активированного премиум-доступа; затем один коммит на всю работу P1 и перевод задачи 5 в «Готово»
+
+## 2026-12-19 (P1: 5.4 реализована и проверена; 5.3 временно заблокирована — PGRST205, таблицы не видны PostgREST; снято в тот же день, см. запись выше)
+- Задача: 5.3 — вебхук пишет платёж в payments со статусом 'paid'; 5.4 — серверная проверка /success
+  через stripe.checkout.sessions.retrieve и гейтинг премиум-доступа
+- Сделано: 5.4 — новые модули src/lib/stripe/access.ts (checkoutSessionUserId + retrievePaidSession:
+  сессия запрашивается напрямую у Stripe, факт оплаты принимается только при payment_status === 'paid',
+  ошибки Stripe проглатываются и дают null) и src/lib/supabase/payments.ts (getCurrentUserPayments,
+  hasPremiumAccess — чтение через cookie-клиент @supabase/ssr, чтобы работала RLS-политика
+  payments_select_own; service_role здесь не используется); src/app/success/page.tsx переписан в
+  async-серверную страницу: session_id из searchParams → проверка у Stripe → сверка владельца сессии
+  (client_reference_id/metadata.user_id) с getAuthenticatedUserId(), при расхождении или отсутствии
+  сессии показывается «Оплата не подтверждена»; при успехе выводятся товар из серверного каталога,
+  сумма и признак активированного премиум-доступа. src/lib/stripe/webhook.ts намеренно не менялся
+  (money-critical путь уже проверен end-to-end), поэтому правило userIdOf продублировано в access.ts
+  с явным комментарием. В миграцию добавлен notify pgrst, 'reload schema'
+- Результат: 5.4 реализовано, код собирается и негативные пути подтверждены; 5.3 не закрыто
+  из-за внешнего блокера — таблицы payments/stripe_events не видны REST API проекта приложения
+- Проверки: npm run lint — «No ESLint warnings or errors»; npm run build — exit 0 (Compiled
+  successfully, /success помечен как ƒ Dynamic, server-rendered on demand); GET /success → 200 и
+  страница «Оплата не подтверждена»; GET /success?session_id=cs_test_does_not_exist → 200, та же
+  страница (поведение Stripe изучено изолированно: retrieve бросает StripeInvalidRequestError 404,
+  исключение перехватывается); прогон _smoke_webhook.mjs — подписанное событие
+  checkout.session.completed роутом принято (подпись прошла), но запись в Supabase упала
+- Проблемы: (1) PGRST205 — PostgREST проекта ztqcyhygormjxcilextw отвечает
+  «Could not find the table 'public.payments' in the schema cache» и то же для stripe_events, хотя
+  пользователь сообщил об успешном выполнении миграции; ключ и URL рабочие (Auth Admin API отдаёт
+  список пользователей, ключ нового формата sb_secret_…), поэтому причина — либо миграция выполнена
+  в другом проекте Supabase, либо устаревший кеш схемы PostgREST. Требуется проверка на стороне
+  Supabase. (2) Один транзиентный 500 на /success: конкурентный npm run build и dev-сервер используют
+  общий каталог .next; после сборки страница снова отвечает 200 — вывод: не запускать сборку
+  одновременно с dev-сервером
+- Следующий шаг: в SQL Editor проекта ztqcyhygormjxcilextw
+  (https://supabase.com/dashboard/project/ztqcyhygormjxcilextw/sql/new) выполнить проверку
+  information_schema.tables для payments/stripe_events и notify pgrst, 'reload schema'; если строк нет —
+  выполнить миграцию в этом проекте; затем повторить _smoke_webhook.mjs (processed → duplicate →
+  строка в payments) и закрыть 5.3
+
+---
+
+
 ## 2026-12-19 (P0: гигиена репозитория — первый коммит Next.js; P1: подготовка миграции платежей)
 - Задача: P0 — проверить git и сделать первый коммит приложения; P1 (подготовка) — выдать SQL-миграцию
   stripe_events/payments и инструкцию по SUPABASE_SERVICE_ROLE_KEY

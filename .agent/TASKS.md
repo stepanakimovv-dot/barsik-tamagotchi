@@ -4,16 +4,35 @@
 
 # В работе
 - [ ] 5. Данные: сохранение платежей и премиум-доступ (Supabase) — старт 2026-12-19, приоритет P1
-      Блокер: без SUPABASE_SERVICE_ROLE_KEY и применённой SQL-миграции вебхук ничего не пишет
-      (getSupabaseAdminClient() → null, роут отвечает status: 'unconfigured')
-  - [ ] 5.1. SQL-миграция таблиц stripe_events и payments — скрипт готов:
-        supabase/migrations/20261219000000_init_payments.sql; ждём выполнения в SQL Editor Supabase
-  - [ ] 5.2. SUPABASE_SERVICE_ROLE_KEY в .env.local (серверная переменная, без префикса NEXT_PUBLIC_) —
-        инструкция по получению ключа выдана, ждём добавления
-  - [ ] 5.3. Проверка записи вебхука: stripe listen → checkout.session.completed → строка в payments
-        (status='paid', корректный user_id); повтор события → duplicate
-  - [ ] 5.4. Гейтинг премиум-доступа + серверная проверка /success по session_id
-        (stripe.checkout.sessions.retrieve, без доверия параметру URL)
+      Состояние 2026-12-19: подзадачи 5.1–5.4 выполнены и проверены (вебхук пишет 'paid', /success
+      подтверждает оплату серверно); закрывается после ручной проверки позитивного пути /success —
+      оплата картой 4242 4242 4242 4242 пользователем
+  - [x] 5.1. SQL-миграция stripe_events и payments — supabase/migrations/20261219000000_init_payments.sql
+        (+ notify pgrst, 'reload schema'). Первый прогон ушёл в другой проект Supabase (диагностика:
+        information_schema.tables — пусто); после повторного выполнения в проекте ztqcyhygormjxcilextw
+        пользователь подтвердил: обе таблицы созданы, RLS включён, самопроверка скрипта — 2 + 2 строки
+  - [x] 5.2. SUPABASE_SERVICE_ROLE_KEY в .env.local — добавлен ключ нового формата (sb_secret_…, без
+        префикса NEXT_PUBLIC_); подтверждено: getSupabaseAdminClient() возвращает клиент и запросы
+        доходят до Supabase (роут отвечает не 'unconfigured', а ошибкой записи)
+  - [x] 5.3. Проверка записи вебхука (status='paid' в payments) — ЗАКРЫТО 2026-12-19: подписанное
+        событие checkout.session.completed → 200 {"status":"processed"}; повтор того же события →
+        200 {"status":"duplicate"}; в payments появилась строка cs_test_smoke_1797650654801
+        (user_id=1a74ff41-e403-49da-b503-49fc803d4eab, price_key=test_item, amount=1000, currency=usd,
+        status=paid, payment_intent_id=pi_smoke_1797650654801), в stripe_events — evt_smoke_1797650654801.
+        Верификация выполнена разовым скриптом _smoke_webhook.mjs (подпись Stripe генерировалась
+        локально по STRIPE_WEBHOOK_SECRET); тестовые строки удалены из таблиц (DELETE → 200);
+        скрипт в репозитории не хранится
+  - [x] 5.4. Гейтинг премиум-доступа и серверная проверка /success — реализовано 2026-12-19:
+        src/lib/stripe/access.ts (retrievePaidSession: факт оплаты только из ответа Stripe,
+        payment_status === 'paid'), src/lib/supabase/payments.ts (hasPremiumAccess,
+        getCurrentUserPayments — чтение через cookie-клиент под RLS-политику payments_select_own),
+        src/app/success/page.tsx (страница стала async-серверной: проверка Stripe + сверка владельца
+        сессии с текущим пользователем). Проверено: /success без session_id → 200 «Оплата не
+        подтверждена»; невалидный session_id → 200 та же страница (ошибка Stripe проглочена);
+        npm run lint — «No ESLint warnings or errors», npm run build — exit 0; гейтинг читает payments
+        RLS-политикой payments_select_own (service_role используется только на запись в вебхуке).
+        Негативные пути проверены; позитивный путь (реально оплаченная сессия) — на ручной проверке
+        пользователя, см. состояние задачи 5
 
 # Готово
 - [x] 4. Client: UI оплаты (/src/app/page.tsx, /src/app/login, /src/app/success, /src/app/cancel) —

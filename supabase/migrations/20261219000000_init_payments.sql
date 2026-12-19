@@ -88,4 +88,21 @@ create policy payments_select_own
   to authenticated
   using (user_id = auth.uid());
 
+-- PostgREST кеширует схему: без этого уведомления новые таблицы могут не появиться в REST API
+-- (ошибка PGRST205 «Could not find the table in the schema cache»).
+notify pgrst, 'reload schema';
+
 commit;
+
+-- 5. Самопроверка: в панели результатов должны появиться ДВЕ строки (payments, stripe_events).
+select table_schema, table_name
+from information_schema.tables
+where table_name in ('payments', 'stripe_events')
+order by 1, 2;
+
+-- И признак включённого RLS (ожидаем rls_enabled = true у обеих таблиц).
+select relname as table_name, relrowsecurity as rls_enabled
+from pg_class
+where relnamespace = 'public'::regnamespace
+  and relname in ('payments', 'stripe_events')
+order by 1;
