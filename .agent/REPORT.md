@@ -1,4 +1,34 @@
-## 2026-12-19 (P2.2, подзадача 3.5 — уборка vanilla-файлов, .eslintignore, README)
+## 2026-12-19 (P3, задача 8 — защита статических ассетов тамагочи через Route Handler)
+- Задача: закрыть прямой доступ по URL к 3D-скриптам тамагочи (three.min.js, cat3d.js, music.js,
+  tamagotchi.js); отдавать их только с премиум-сессией, URL загрузки не меняя
+- Сделано: git mv public/lib/three.min.js и public/js/{cat3d,music,tamagotchi}.js →
+  assets/tamagotchi/ (приватный каталог, статически не отдаётся, вне линтуемых каталогов); пустые
+  public/js, public/lib удалены (public/barbie_meow.mid не тронут). next.config.mjs — добавлен
+  rewrites().beforeFiles с 4 явными правилами: /lib/three.min.js и /js/{cat3d,music,tamagotchi}.js →
+  /api/assets/... (beforeFiles срабатывает до файловой системы/public, поэтому перехват работает, а
+  URL в Tamagotchi.tsx остаются прежними). Новый src/app/api/assets/[...path]/route.ts
+  (runtime='nodejs', dynamic='force-dynamic'): белый список путь→{file, contentType}, гейт
+  hasPremiumAccess() (cookie-сессия под RLS; ошибка чтения → deny), readFile из assets/tamagotchi,
+  200 с заголовками Content-Type: text/javascript; charset=utf-8, Content-Length, Cache-Control
+  (prod 'private, max-age=31536000, immutable'; dev 'no-store'), X-Content-Type-Options: nosniff;
+  неизвестный ключ → 404, нет премиума → 403
+- Результат: ассеты тамагочи больше не лежат в public/ и отдаются только гейтед-хендлером; прямой
+  обход (/api/assets/...) тоже защищён (гейт в самом хендлере, не только в rewrite)
+- Проверки: 1) npm run lint — «No ESLint warnings or errors» (exit 0); 2) npm run build — exit 0,
+  маршрут /api/assets/[...path] — ƒ Dynamic, /tamagotchi 2.21 kB, First Load shared 87.8 kB
+  (Three.js по-прежнему не в бандле); 3) без сессии: GET /js/{cat3d,music,tamagotchi}.js,
+  /lib/three.min.js → 403, /barbie_meow.mid → 200; 5) прямой обход /api/assets/js/cat3d.js и
+  /api/assets/lib/three.min.js → 403, /api/assets/js/nope.js → 404; регрессии: / , /gallery,
+  /tamagotchi → 307 /login, /login и /register → 200; в логе dev нет ошибок/предупреждений.
+  Первый build упал на типе (Buffer не принимается как BodyInit) — тело ответа обёрнуто в
+  Uint8Array, повторный build exit 0
+- Закрытие: проверка 4 пройдена пользователем — под премиум-сессией все 4 ассета → 200, Content-Type и
+  Content-Length корректные, Cache-Control в dev = no-store, сцена Барсика работает как раньше; в
+  инкогнито /js/cat3d.js → 403. Задача 8 переведена в «Готово». Коммит: P2.2 (P3/задача 8): гейтинг
+  статических ассетов тамагочи через Route Handler (rewrite beforeFiles, белый список, fail-safe deny,
+  dev no-store / prod private immutable)
+
+
 - Задача: после переноса продукта убрать исходную vanilla-версию и легаси-исключения, обновить README
 - Сделано: удалены корневые index.html, cats.html, cats1_old.html, tamagotchi.html и каталоги js/, lib/
   (рабочие копии — в public/). .eslintignore сокращён до node_modules/ и .next/. README переписан под

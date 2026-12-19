@@ -1,19 +1,65 @@
 # Бэклог
-- (открытых задач нет — задачи 6 (P2.1) и 7 (P2.2) заведены и приняты в работу)
+- (открытых задач нет — задачи 6 (P2.1), 7 (P2.2), 8 (P3) заведены и закрыты)
 - P3 (требует согласования): реальный режим оплаты — prod-ключи, prod-webhook, подписки/срок
   действия премиума
-- P3: защита статических ассетов тамагочи (three.min.js, cat3d.js, music.js, tamagotchi.js) на уровне
-  доступа — отдача через Route Handler с проверкой hasPremiumAccess() или подписанные URL. Сейчас
-  файлы в public/ публичны по прямому URL; гейтинг 3.4 защищает страницу и инициализацию сцены, но не
-  сами ассеты. В 3.4 НЕ включаем (решение пользователя 2026-12-19)
+- (защита статических ассетов тамагочи вынесена в задачу 8 (P3) и закрыта 2026-12-19)
 - P3: облачное сохранение состояния тамагочи (Supabase) вместо localStorage
 - P3: гигиена репозитория — удаление дублей (cats.html, cats1_old.html, index.html, tamagotchi.html),
   снятие legacy-исключений .eslintignore, обновление README, CI (lint+build)
 
 # В работе
-- (пусто — задача 7 (P2.2) закрыта 2026-12-19; все задачи спринта P2 закрыты)
+- (пусто — задача 8 (P3) закрыта 2026-12-19; задач в работе нет)
 
 # Готово
+- [x] 8. P3 — Защита статических ассетов тамагочи (three.min.js, cat3d.js, music.js,
+      tamagotchi.js) через Route Handler с проверкой hasPremiumAccess() — старт 2026-12-19, приоритет P3
+      Цель: закрыть прямой доступ по URL к 3D-скриптам тамагочи; сейчас файлы в public/ отдаются
+      публично, гейтинг 3.4 защищает только страницу и инициализацию сцены. Ассеты должны отдаваться
+      лишь с премиум-сессией; URL загрузки не меняем, цепочка three → cat3d → music → tamagotchi
+      сохраняется.
+      Решения (утверждены пользователем 2026-12-19):
+      - отдача через Route Handler с проверкой hasPremiumAccess(); подписанные URL НЕ используем
+      - URL скриптов прежние (/lib/three.min.js, /js/cat3d.js, /js/music.js, /js/tamagotchi.js) —
+        перехват через rewrites().beforeFiles в next.config.mjs на /api/assets/...
+      - ассеты переносятся из public/ в приватный каталог assets/tamagotchi/ (вне линтуемых каталогов,
+        статически не отдаётся)
+      - Cache-Control: в prod 'private, max-age=31536000, immutable'; в dev (NODE_ENV !== 'production')
+        'no-store' — чтобы правки ассетов не залипали в браузерном кэше; private обязателен, т.к.
+        контент авторизационный
+      - barbie_meow.mid остаётся публичным (медиа, не логика)
+      - в ответ 200 добавляем Content-Length (размер буфера) и X-Content-Type-Options: nosniff
+      - белый список файлов в хендлере: всё, чего нет в списке, → 404; ошибка чтения payments → deny
+      Шаги:
+      8.1 git mv public/lib/three.min.js и public/js/*.js → assets/tamagotchi/; удалить пустые
+          public/js, public/lib (barbie_meow.mid не трогаем)
+      8.2 rewrites().beforeFiles в next.config.mjs: 4 явных правила URL → /api/assets/...
+      8.3 src/app/api/assets/[...path]/route.ts (runtime nodejs, dynamic): allowlist (path →
+          file+contentType), hasPremiumAccess() gate (иначе 403), readFile из assets/tamagotchi,
+          200 с Content-Type/Cache-Control/Content-Length/nosniff
+      DoD: /js/*.js и /lib/three.min.js без премиум-сессии → 403 (в т.ч. прямой /api/assets/...);
+      с премиум-сессией → 200 и корректные заголовки Content-Type/Content-Length/Cache-Control;
+      /barbie_meow.mid → 200; цепочка загрузки three → cat3d → music → tamagotchi работает без
+      регрессий; lint/build чисто; TASKS.md и REPORT.md обновлены.
+      Сделано: public/lib/three.min.js и public/js/{cat3d,music,tamagotchi}.js перенесены (git mv) в
+      assets/tamagotchi/ (приватный каталог — статически не отдаётся, вне линтуемых каталогов), пустые
+      public/js и public/lib удалены, public/barbie_meow.mid не тронут; next.config.mjs —
+      rewrites().beforeFiles (4 явных правила /lib/three.min.js и /js/{cat3d,music,tamagotchi}.js →
+      /api/assets/...); новый src/app/api/assets/[...path]/route.ts (runtime='nodejs',
+      dynamic='force-dynamic') — белый список путь→{file, contentType}, гейт hasPremiumAccess()
+      (cookie-сессия под RLS, ошибка чтения → deny), readFile из assets/tamagotchi, 200 с
+      Content-Type/Content-Length/Cache-Control/X-Content-Type-Options: nosniff, неизвестный ключ → 404,
+      нет премиума → 403. Тело ответа обёрнуто в Uint8Array (Buffer не принимается как BodyInit)
+      Проверено 2026-12-19: lint — «No ESLint warnings or errors» (exit 0); build — exit 0, маршрут
+      /api/assets/[...path] — ƒ Dynamic, /tamagotchi 2.21 kB (Three.js не в бандле); без сессии
+      /js/{cat3d,music,tamagotchi}.js и /lib/three.min.js → 403, /barbie_meow.mid → 200; прямой обход
+      /api/assets/js/cat3d.js и /api/assets/lib/three.min.js → 403, /api/assets/js/nope.js → 404;
+      регрессии — /, /gallery, /tamagotchi → 307 /login, /login, /register → 200; в логе dev ошибок нет;
+      проверено пользователем: под премиум-сессией все 4 ассета → 200, Content-Type и Content-Length
+      корректные, Cache-Control в dev = no-store, сцена Барсика работает как раньше, в инкогнито
+      /js/cat3d.js → 403. Коммит — P2.2 (P3/задача 8): гейтинг статических ассетов тамагочи через
+      Route Handler (rewrite beforeFiles, белый список, fail-safe deny, dev no-store / prod private
+      immutable)
+
 - [x] 7. P2.2 — Перенос продукта (галерея + 3D-тамагочи) в App Router — старт 2026-12-19, приоритет P2 —
       ЗАКРЫТА 2026-12-19: продукт перенесён в App Router, премиум-гейтинг на сервере; подзадачи 3.1–3.5
       закрыты, DoD выполнен
