@@ -1,3 +1,61 @@
+## 2026-12-19 (P3, задача 9 — облачное состояние тамагочи: миграция БД + API-роут + патч клиента)
+- Задача: убрать localStorage как источник истины — облако (Supabase) source of truth, localStorage —
+  кэш/офлайн-буфер; одноразовая миграция v1 → облако; оффлайн-очередь
+- Сделано: SQL-миграция supabase/migrations/20261219000001_tamagotchi_state.sql (public.tamagotchi_state:
+  user_id uuid PK → auth.users on delete cascade, state jsonb, version int, created_at/updated_at;
+  триггер updated_at; RLS select/insert/update для authenticated при user_id = auth.uid(); grants;
+  notify pgrst; самопроверка) — ЖДЁТ применения в Supabase. API src/app/api/tamagotchi/state/route.ts
+  (GET/PUT, runtime nodejs; getAuthenticatedUserId — cookie-сессия; чтение/запись cookie-клиентом под
+  RLS, service_role не используется; серверная валидация PUT — белый список ключей/типов, лимит 16 КБ,
+  коды 400/401/413/500). Патч assets/tamagotchi/tamagotchi.js: writeCache/offlineDecay; блок cloud
+  (cloudSnapshot/cloudSend/cloudFlush/cloudMarkDirty/applyRemote/cloudLoad); load() выставляет
+  hadLocalState; cloudMarkDirty() в значимых действиях (unlock, feed, endPlay, petCat, washCat ×2,
+  toggleSleep, buyItem, toggleWear, setRoom); периодический облачный снапшот раз в минуту;
+  online/pagehide/beforeunload-хуки
+- Фикс по ревью (утверждён пользователем): cloudLoad НЕ затирает более свежее локальное состояние —
+  сравнивает S.last и data.state.last (локальное свежее → cloudFlush, иначе applyRemote); комментарий
+  про гонку первых секунд; pagehide/beforeunload-флаш с keepalive и force-обходом inflight (повторная
+  попытка вместо молчаливой потери). Миграционная ветка (hadLocalState) сохранена
+- Критический баг экономики (найден и исправлен 2026-12-19): в cloudLoad сравнение таймстампов
+  срабатывало и без локального кэша — на свежем устройстве/пустом localStorage S.last = Date.now()
+  (время старта скрипта) «новее» серверного, клиент выбирал дефолтное состояние (care=0, owned/worn
+  только crown) и затирал прогресс в облаке (магазин пуст, аксессуары сняты, очки сброшены). Whitelist
+  в route.ts НИ ПРИ ЧЁМ: полный payload round-trip (care/worn/owned/achievements) сохраняется и
+  возвращается GET'ом (ALL OK). Фикс: сравнивать таймстампы только при hadLocalState (нет локального
+  кэша → доверяем облаку). Репро на реальном API: старая логика → UPLOAD дефолтов (care=0,
+  worn=["crown"]); новая → APPLY (care=123, worn=["crown","bow"] цел). После фикса node --check OK,
+  lint чисто, build exit 0
+- Фикс гонки первых секунд (2026-12-19): flush до ответа cloudLoad буферизуется (cloud.ready=false →
+  cloud.pending), после применения облака выставляется cloud.lastSent (нет эхо-записи), буферизованный
+  flush сбрасывается по ready. Сценарий «браузер Б с чистым localStorage, тот же пользователь» (авто,
+  реальный API): раннее действие до ответа → BUFFERED (0 PUT); cloudLoad → APPLY целиком (care=123,
+  worn=["crown","bow"], owned=3); перезаписи наверх нет (итого PUTs=0). node --check OK, lint чисто,
+  build exit 0
+- Результат: миграция и API готовы, клиент переведён на cache-first + облако. Коммит НЕ сделан
+- Проверки: node --check assets/tamagotchi/tamagotchi.js — OK (exit 0); npm run lint — «No ESLint
+  warnings or errors»; npm run build — exit 0 (новый маршрут /api/tamagotchi/state — ƒ Dynamic); dev без
+  сессии: GET и PUT /api/tamagotchi/state → 401, /api/assets/js/cat3d.js → 403, /tamagotchi → 307.
+  Ожидают (после применения миграции пользователем): перенос localStorage v1 → облако при первом входе;
+  сценарий «оффлайн-сессия → следующий вход» (DevTools offline: накормить Барсика и купить предмет →
+  вернуть сеть → перезагрузить → прогресс сохранён: сначала из кэша, затем ушёл в облако);
+  RLS-изоляция (чужого состояния не видно); отсутствие лишних записей в БД в простое
+- Облачные E2E 2026-12-19 (миграция применена пользователем; авто на двух временных пользователях,
+  удалённых после теста): PUT с миксом разрешённого и мусора → 200, в БД только разрешённые ключи
+  (achievements/hunger/mood/musicOn/owned/roomStyle): evil/nested отброшены, musicMode(число) отброшен,
+  achievements [1,"week"] → ["week"], owned/musicOn/roomStyle сохранены; GET (round-trip) → 200
+  (mood/hunger 70/55); PUT только-мусор → 200 и state {}; PUT state="x" → 400; PUT без сессии → 401;
+  PUT oversize → 413; RLS: своя строка читается (1), чужую через чужую сессию не видно (0), вставка
+  строки за другого пользователя → 403; anon-чтение → 200 и пусто. Осталось (только в браузере, за
+  пользователем): миграция localStorage v1 → облако при первом входе; сценарий «оффлайн-сессия →
+  следующий вход»; Network в простое (снапшот ≤1/мин); ручная проверка сцены
+- Браузерные сценарии (пользователь, 2026-12-19): (1) перенос v1 → облако — при входе с сетью ушёл один
+  PUT 200, строка в Supabase обновилась (свежий updated_at); (2) оффлайн → вход — в Offline действий наверх
+  не улетало (тост «⚠️ Оффлайн…», PUT падал), после возврата сети и перезагрузки прогресс сохранён,
+  дозаливочный PUT 200, care не обнулился; (3) простой 1 минута — лишних PUT нет (≤1 снапшот/мин либо
+  ноль без действий). Доп.: чистое приватное окно под тем же аккаунтом — Барсик с короной, care=71, без
+  сброса/перезаписи. Фикс (hadLocalState + буферизация flush) подтверждён. Задача 9 → «Готово».
+  Коммит — P3 (задача 9): облачное состояние тамагочи (Supabase) вместо localStorage
+
 ## 2026-12-19 (P3, задача 8 — защита статических ассетов тамагочи через Route Handler)
 - Задача: закрыть прямой доступ по URL к 3D-скриптам тамагочи (three.min.js, cat3d.js, music.js,
   tamagotchi.js); отдавать их только с премиум-сессией, URL загрузки не меняя

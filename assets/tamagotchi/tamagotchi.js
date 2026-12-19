@@ -14,6 +14,10 @@ function tamaUserId() {
 const TAMA_UID = tamaUserId();
 const KEY = TAMA_UID ? BASE_KEY + ':' + TAMA_UID : BASE_KEY;
 
+// Задача 9: облако — source of truth, localStorage — кэш/офлайн-буфер.
+// hadLocalState — были ли данные локально (для одноразового переноса v1 → облако).
+let hadLocalState = false;
+
 const S = {
   hunger: 80, mood: 80, energy: 80, clean: 80,
   care: 0, born: Date.now(), last: Date.now(),
@@ -47,16 +51,12 @@ function load() {
     let raw = localStorage.getItem(KEY);
     if (!raw && TAMA_UID) raw = localStorage.getItem(BASE_KEY); // миграция со старого общего ключа
     if (raw) {
+      hadLocalState = true;
       const d = JSON.parse(raw);
       Object.assign(S, d);
       S.sleeping = false;
       // Офлайн-жизнь (мягкая — котик не «умирает»)
-      const mins = Math.max(0, (Date.now() - (d.last || Date.now())) / 60000);
-      if (mins > 1) {
-        S.hunger = clamp(S.hunger - mins * 1.4, 15, 100);
-        S.mood = clamp(S.mood - mins * 1.0, 15, 100);
-        S.energy = clamp(S.energy - mins * 0.7, 15, 100);
-        S.clean = clamp(S.clean - mins * 0.6, 15, 100);
+      if (offlineDecay(d.last)) {
         setTimeout(function () {
           thought('С возвращением! Я скучал… 🥺');
         }, 800);
@@ -72,9 +72,125 @@ function load() {
   }
 }
 
+function writeCache() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
 function save() {
   S.last = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  writeCache();
+}
+
+/* Мягкая офлайн-жизнь (котик не «умирает»): затухание шкал по времени отсутствия. */
+function offlineDecay(lastTs) {
+  const mins = Math.max(0, (Date.now() - (lastTs || Date.now())) / 60000);
+  if (mins <= 1) return false;
+  S.hunger = clamp(S.hunger - mins * 1.4, 15, 100);
+  S.mood = clamp(S.mood - mins * 1.0, 15, 100);
+  S.energy = clamp(S.energy - mins * 0.7, 15, 100);
+  S.clean = clamp(S.clean - mins * 0.6, 15, 100);
+  return true;
+}
+
+/* ===== Облако (Supabase через /api/tamagotchi/state) ===== */
+const CLOUD_DEBOUNCE = 5000;   // значимое действие → отправка ~через 5 с (первый-выигрывает)
+const CLOUD_SNAPSHOT = 60000;  // периодический снапшот — покрывает затухание шкал в простое
+const cloud = { timer: null, lastSent: '', inflight: false, offlineToasted: false, ready: false, pending: false };
+
+// Снимок S без транзиентных полей (sleeping не персистим — как и раньше сбрасывался при загрузке).
+function cloudSnapshot() {
+  const s = {};
+  for (const k in S) if (k !== 'sleeping') s[k] = S[k];
+  return s;
+}
+
+function offlineNotice() { // тост однократный за сессию
+  if (cloud.offlineToasted) return;
+  cloud.offlineToasted = true;
+  toast('⚠️ Оффлайн — прогресс временно локально, синхронизируем');
+}
+
+// keepalive: тело ≤ 16 КБ, лимит браузера ~64 КБ — укладываемся с запасом (в полёт идёт последний снапшот).
+function cloudSend(snap, keepalive) {
+  const json = JSON.stringify({ state: snap });
+  return fetch('/api/tamagotchi/state', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    keepalive: !!keepalive,
+    body: json
+  }).then(function (r) {
+    if (r.ok) { cloud.lastSent = json; cloud.offlineToasted = false; return true; }
+    offlineNotice(); return false;
+  }).catch(function () { offlineNotice(); return false; });
+}
+
+// Отправляем, только если снапшот отличается от последнего УСПЕШНО отправленного (dirty-детект).
+// force=true (выгрузка страницы) обходит guard inflight — повторная попытка вместо молчаливой потери.
+function cloudFlush(keepalive, force) {
+  // До ответа cloudLoad НЕ отправляем: иначе дефолт нового устройства затрёт облако (гонка первых секунд).
+  if (!cloud.ready) { cloud.pending = true; return; }
+  if (cloud.inflight && !force) return;
+  const snap = cloudSnapshot();
+  const json = JSON.stringify({ state: snap });
+  if (json === cloud.lastSent) return; // нечего отправлять — лишних записей нет
+  cloud.inflight = true;
+  cloudSend(snap, keepalive).then(function () { cloud.inflight = false; });
+}
+
+// Дебаунс значимых действий: план на одно окно; таймер НЕ сбрасывается на каждом изменении.
+function cloudMarkDirty() {
+  if (cloud.timer) return;
+  cloud.timer = setTimeout(function () { cloud.timer = null; cloudFlush(false); }, CLOUD_DEBOUNCE);
+}
+
+// Применяем состояние из облака (source of truth) + офлайн-затухание по своему last.
+function applyRemote(state) {
+  Object.assign(S, state);
+  S.sleeping = false;
+  const offline = offlineDecay(S.last);
+  writeCache(); // кэш пишем без изменения S.last
+  applyAccessories(S.worn);
+  buildRoom(S.roomStyle || 'barbie');
+  updateRoomBtns();
+  Music.mode = S.musicMode || 'synth';
+  updateMusicBtn();
+  updateUI();
+  if (offline) setTimeout(function () { thought('С возвращением! Я скучал… 🥺'); }, 800);
+}
+
+// Первичная загрузка. Облако — источник истины, но более свежее ЛОКАЛЬНОЕ состояние не затираем
+// (сценарий: играли оффлайн, PUT не прошёл; при следующем входе уходим в облако, а не обратно).
+// Гонка первых секунд закрыта: до ответа cloudLoad flush буферизуется (cloud.ready=false), поэтому
+// ранние действия не улетают в облако; без локального кэша (новое устройство) облако применяется
+// целиком. Сравнение по last выполняется ТОЛЬКО когда локальный снапшот реально был (hadLocalState).
+function cloudLoad() {
+  fetch('/api/tamagotchi/state', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      cloud.ready = true; // облако ответило — снимаем буферизацию flush
+      if (!data) { offlineNotice(); cloudFlushPending(); return; } // сеть/сервер недоступны — играем из кэша
+      if (data.state) {
+        // Если локального кэша нет (другой браузер / пустой localStorage), доверяем облаку:
+        // S.last по умолчанию = Date.now() (время старта скрипта) и «новее» серверного, поэтому без
+        // проверки hadLocalState дефолтное состояние затирало бы прогресс в облаке (баг экономики).
+        if (hadLocalState && (S.last || 0) > (data.state.last || 0)) {
+          cloudFlush(false); // локальное свежее — уходим в облако
+        } else {
+          applyRemote(data.state);
+          cloud.lastSent = JSON.stringify({ state: cloudSnapshot() }); // применили облако — не эхо-заливаем
+        }
+      } else if (hadLocalState) {
+        cloudFlush(false); // миграция v1: сервер пуст (last=0) → локальное состояние
+      }
+      cloudFlushPending();
+    })
+    .catch(function () { offlineNotice(); cloud.ready = true; cloudFlushPending(); });
+}
+
+// Сбрасываем накопленный (забуференный до ответа cloudLoad) flush — с учётом ready.
+function cloudFlushPending() {
+  if (cloud.pending) { cloud.pending = false; cloudFlush(false); }
 }
 
 function ageDays() {
@@ -123,6 +239,7 @@ function unlock(id) {
   const a = ACH[id];
   if (a) toast(a.icon + ' Достижение: ' + a.text);
   save();
+  cloudMarkDirty();
 }
 
 let thoughtTimer = null;
@@ -305,7 +422,7 @@ function feed(kind) {
     S.mood = clamp(S.mood + f.mood, 0, 100);
     addCare(5);
     if (kind === 'fish') { S.fish++; unlock('first_fish'); }
-    updateUI(); save();
+    updateUI(); save(); cloudMarkDirty();
     // После еды — попить из поилки
     setTimeout(function () {
       if (S.sleeping) { T.busy = false; return; }
@@ -386,6 +503,7 @@ function endPlay(win) {
   playMeow();
   updateUI();
   save();
+  cloudMarkDirty();
 }
 T.onYarnClick = onYarnClicked;
 
@@ -409,6 +527,7 @@ function petCat(n) {
   }, 2500);
   updateUI();
   save();
+  cloudMarkDirty();
 }
 
 /* Помыть — котик идёт в ванну */
@@ -427,13 +546,13 @@ function washCat() {
     S.mood = clamp(S.mood - 4, 0, 100); // сначала не очень нравится
     addCare(6);
     if (S.clean >= 100) unlock('clean');
-    updateUI(); save();
+    updateUI(); save(); cloudMarkDirty();
     setTimeout(function () {
       if (S.sleeping) { T.busy = false; return; }
       setExpression('happy');
       S.mood = clamp(S.mood + 10, 0, 100);
       thought('Теперь я чистый и красивый! 😻✨');
-      updateUI(); save();
+      updateUI(); save(); cloudMarkDirty();
       // Вылезти из ванны
       moveTo(tx + 1.8, tz, function () {
         setExpression('open');
@@ -466,6 +585,7 @@ function toggleSleep() {
     ['btnFeed', 'btnPlay', 'btnPet', 'btnWash'].forEach(function (id) { $(id).disabled = false; });
   }
   save();
+  cloudMarkDirty();
 }
 
 /* ===== Магазин аксессуаров ===== */
@@ -543,6 +663,7 @@ function buyItem(id) {
   updateUI();
   renderShop();
   save();
+  cloudMarkDirty();
 }
 
 function toggleWear(id) {
@@ -553,6 +674,7 @@ function toggleWear(id) {
   playPop();
   renderShop();
   save();
+  cloudMarkDirty();
 }
 
 /* ===== Панель музыки ===== */
@@ -617,6 +739,7 @@ function setRoom(style, ev) {
   playPop();
   thought(style === 'paradise' ? 'Как тут райски! ☁️😇✨' : 'Снова мой розовый уголок 💗');
   save();
+  cloudMarkDirty();
 }
 
 function updateRoomBtns() {
@@ -792,7 +915,11 @@ setExpression('open');
 updateUI();
 setInterval(tick, 4000);
 setInterval(save, 10000);
-window.addEventListener('beforeunload', function () { save(); stopMic(); });
+cloudLoad(); // облако — source of truth (после init3D)
+setInterval(function () { cloudFlush(false); }, CLOUD_SNAPSHOT); // снапшот раз в минуту
+window.addEventListener('online', function () { cloudFlush(false); }); // дозалив после оффлайна
+window.addEventListener('pagehide', function () { save(); cloudFlush(true, true); stopMic(); });
+window.addEventListener('beforeunload', function () { save(); cloudFlush(true, true); stopMic(); });
 
 // Приветствие
 setTimeout(function () {
