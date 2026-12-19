@@ -1,8 +1,3 @@
-# Легаси vanilla-JS часть проекта (галерея и 3D-тамагочи) — не часть Next.js
-js/
-lib/
-*.html
-
 # Прочее
 node_modules/
 .next/

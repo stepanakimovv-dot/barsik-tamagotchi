@@ -11,7 +11,12 @@
   снятие legacy-исключений .eslintignore, обновление README, CI (lint+build)
 
 # В работе
-- [ ] 7. P2.2 — Перенос продукта (галерея + 3D-тамагочи) в App Router — старт 2026-12-19, приоритет P2
+- (пусто — задача 7 (P2.2) закрыта 2026-12-19; все задачи спринта P2 закрыты)
+
+# Готово
+- [x] 7. P2.2 — Перенос продукта (галерея + 3D-тамагочи) в App Router — старт 2026-12-19, приоритет P2 —
+      ЗАКРЫТА 2026-12-19: продукт перенесён в App Router, премиум-гейтинг на сервере; подзадачи 3.1–3.5
+      закрыты, DoD выполнен
       Архитектурные решения (утверждены пользователем 2026-12-19): Three.js — вариант А (глобальный
       lib/three.min.js r128 через next/script strategy="afterInteractive", версию не меняем);
       localStorage — неймспейс по userId (barsik_tamagotchi_v1:<userId>) + миграция: если нового ключа
@@ -106,13 +111,22 @@
             (/tamagotchi 2.21 kB)
             DoD: без премиума — заглушка и отсутствие Script/#scene в HTML ответа; с премиумом — полная
             сцена; lint/build чисто — ВЫПОЛНЕНО
-      - [ ] 3.5 Уборка и README — удалить index.html, cats.html, cats1_old.html, tamagotchi.html,
+      - [x] 3.5 Уборка и README — удалить index.html, cats.html, cats1_old.html, tamagotchi.html,
             js/, lib/ после проверки переноса; снять legacy-исключения .eslintignore; обновить README
+            Сделано: удалены корневые index.html, cats.html, cats1_old.html, tamagotchi.html и каталоги
+            js/, lib/ (vanilla-версия; рабочие копии живут в public/). .eslintignore сокращён до
+            node_modules/ и .next/ (снято легаси-исключение js//lib//*.html). README переписан под
+            Next.js-приложение: возможности, стек, переменные окружения, таблица маршрутов, миграция БД,
+            структура, примечания
+            Проверено 2026-12-19: предварительно убедились, что ссылок на корневые html/js/lib нет ни в
+            src/, ни в public/; npm run lint — чисто; npm run build — exit 0 (/gallery 6.08 kB,
+            /tamagotchi 2.21 kB); dev: /, /gallery, /tamagotchi → 307 /login; /login, /register → 200;
+            /js/*.js, /lib/three.min.js, /barbie_meow.mid → 200 (публичные копии на месте);
+            /index.html, /tamagotchi.html → 404 (удалены)
       DoD: /gallery и /tamagotchi доступны под сессией; эмо-котик и 3D-тамагочи работают без регрессий
       (сцена, микрофон, музыка, сохранение с неймспейсом userId); Three.js не попадает на главную;
       премиум-гейтинг на сервере; lint/build чисто; TASKS.md и REPORT.md обновлены.
 
-# Готово
 - [x] 6. P2.1 — Полнота Auth (регистрация, подтверждение email, выход, защита маршрутов) — старт
       2026-12-19, приоритет P2 — ЗАКРЫТА 2026-12-19: e2e регистрации/авторизации пройден пользователем
       Итог: вход только email/пароль (OAuth не подключён — по решению пользователя позже);
