@@ -2,3 +2,7 @@
 Всегда читай `.agent/RULES.md` и `.agent/CONTEXT.md` перед началом любой сессии.
 Строго следуй режимам PLAN и ACT, описанным в RULES.md.
 Никогда не нарушай запреты режима PLAN.
+## Git safety
+- Never run `git commit`, `git add`, `git push`, `git reset`, `git rebase`, or `git checkout` without an explicit user command: "коммить", "пуш", "закоммить", "сделай коммит".
+- If a git command is needed, first explain what you plan to run and wait for user approval.
+- Do not stage or commit files automatically after making changes.
