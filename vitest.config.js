@@ -1,10 +1,13 @@
+const path = require('node:path');
+
 module.exports = {
-  test: {
-    environment: 'jsdom',
-    resolve: {
-      alias: {
-        '@': './src',
-      },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
     },
   },
+  test: {
+    environment: 'jsdom',
+  },
 }
+
