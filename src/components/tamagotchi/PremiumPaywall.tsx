@@ -1,6 +1,7 @@
 'use client';
 
 import { useCheckout } from '@/lib/stripe/checkout-client';
+import { PRICES, getPriceDisplay } from '@/lib/stripe/prices';
 
 /**
  * Заглушка для пользователей без премиум-доступа (подзадача 3.4).
@@ -9,14 +10,14 @@ import { useCheckout } from '@/lib/stripe/checkout-client';
  * CTA дергает тот же эндпоинт создания Checkout, что и главная страница.
  */
 export function PremiumPaywall() {
-  const { loading, error, doCheckout } = useCheckout();
+  const premium = getPriceDisplay(PRICES.cat_premium_month);
+  const { loading, error, doCheckout } = useCheckout(PRICES.cat_premium_month.key);
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
       <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Премиум-доступ</h1>
       <p className="max-w-md text-lg text-gray-600">
-        3D-тамагочи Барсик доступен с премиум-доступом: забота о котике, мини-игра с клубком, магазин
-        аксессуаров, музыка и интерьеры.
+        {premium.name}: забота о котике, мини-игра с клубком, магазин аксессуаров, музыка и интерьеры.
       </p>
 
       <button
@@ -25,7 +26,7 @@ export function PremiumPaywall() {
         disabled={loading}
         className="rounded-xl bg-foreground px-10 py-4 text-lg font-semibold text-background transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {loading ? 'Обработка...' : 'Оплатить 10$ и открыть тамагочи'}
+        {loading ? 'Обработка...' : `Оплатить ${premium.price} и открыть тамагочи`}
       </button>
 
       {error && (
@@ -35,7 +36,8 @@ export function PremiumPaywall() {
       )}
 
       <p className="max-w-md text-sm text-gray-500">
-        После оплаты вернитесь на эту страницу — доступ откроется автоматически.
+        Доступ на {premium.accessDuration}. После оплаты вернитесь на эту страницу — доступ откроется
+        автоматически.
       </p>
     </main>
   );

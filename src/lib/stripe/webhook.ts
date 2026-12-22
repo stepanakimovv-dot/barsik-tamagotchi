@@ -1,6 +1,8 @@
 import type Stripe from 'stripe';
+import { getServerPrice } from '@/lib/stripe/prices';
 import { stripe } from '@/lib/stripe/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
+import { grantEntitlementForPayment } from '@/lib/supabase/entitlements';
 
 /** Журнал событий: первичный ключ id = event.id, поэтому повторная вставка = дубликат. */
 const EVENTS_TABLE = 'stripe_events';
@@ -8,6 +10,8 @@ const EVENTS_TABLE = 'stripe_events';
 const PAYMENTS_TABLE = 'payments';
 /** Код нарушения уникальности в PostgreSQL. */
 const UNIQUE_VIOLATION = '23505';
+/** Длительность суток для расчёта access_until из accessDays каталога. */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type HandleResult =
   | { status: 'processed' | 'duplicate' | 'ignored' }
@@ -59,7 +63,8 @@ async function findSessionByPaymentIntent(
 
 /**
  * Обрабатывает событие Stripe: сначала пишет его в журнал (идемпотентность по event.id),
- * затем обновляет статус платежа в Supabase. Ошибка обработки → исключение (роут отдаст 500,
+ * затем обновляет статус платежа в Supabase и при оплате выдаёт entitlement по каталогу.
+ * Ошибка обработки → исключение (роут отдаст 500,
  * Stripe повторит доставку), запись в журнале при этом снимается.
  */
 export async function handleStripeEvent(event: Stripe.Event): Promise<HandleResult> {
@@ -86,16 +91,37 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<HandleResu
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
+        const isPaid = session.payment_status === 'paid';
+
         await upsertPayment(supabase, {
           id: session.id,
           user_id: userIdOf(session),
           price_key: session.metadata?.price_key ?? null,
           amount: session.amount_total ?? null,
           currency: session.currency ?? null,
-          status: 'paid',
+          status: isPaid ? 'paid' : 'failed',
           payment_intent_id: paymentIntentIdOf(session),
           updated_at: new Date().toISOString(),
         });
+
+        if (isPaid) {
+          const price = getServerPrice(session.metadata?.price_key);
+          const userId = userIdOf(session);
+
+          if (price && price.accessDays !== null && userId) {
+            const accessUntil = new Date(
+              event.created * 1000 + price.accessDays * DAY_MS
+            ).toISOString();
+
+            await grantEntitlementForPayment(supabase, {
+              userId,
+              productKey: price.key,
+              sourcePaymentId: session.id,
+              accessUntil,
+            });
+          }
+        }
+
         return { status: 'processed' };
       }
 

@@ -31,23 +31,3 @@ export async function getCurrentUserPayments(): Promise<PaymentRecord[]> {
 
   return (data ?? []) as PaymentRecord[];
 }
-
-/**
- * Есть ли у текущего пользователя хотя бы один оплаченный платёж.
- * Основа гейтинга премиум-доступа: строку в payments создаёт вебхук Stripe.
- */
-export async function hasPremiumAccess(): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from('payments')
-    .select('id')
-    .eq('status', 'paid')
-    .limit(1);
-
-  if (error) {
-    console.error('[payments] не удалось проверить премиум-доступ:', error.message);
-    return false;
-  }
-
-  return (data ?? []).length > 0;
-}

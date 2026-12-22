@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { retrievePaidSession } from '@/lib/stripe/access';
 import { getServerPrice } from '@/lib/stripe/prices';
-import { hasPremiumAccess } from '@/lib/supabase/payments';
+import { hasEntitlement } from '@/lib/supabase/entitlements';
 import { getAuthenticatedUserId } from '@/lib/supabase/server';
 
 /** Страница зависит от cookie-сессии и ответа Stripe API — статически кешировать нельзя. */
@@ -53,7 +53,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
 
   const price = getServerPrice(paidSession.priceKey);
   const amount = formatAmount(paidSession.amount, paidSession.currency);
-  const premium = await hasPremiumAccess();
+  const premium = userId ? await hasEntitlement(userId, 'cat_premium_month') : false;
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">

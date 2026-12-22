@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase/client', () => ({
   createBrowserClient: vi.fn(),
 }))
 
-import { getCurrentUserPayments, hasPremiumAccess } from '../payments'
+import { getCurrentUserPayments } from '../payments'
 
 type QueryResult = { data: unknown; error: unknown }
 type LimitChain = { limit: () => QueryResult }
@@ -67,27 +67,6 @@ describe('getCurrentUserPayments', () => {
 
     // Function returns empty array on error (graceful fail-safe)
     expect(result).toEqual([])
-  })
-})
-
-describe('hasPremiumAccess', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockQuery({ data: [], error: null })
-  })
-
-  it('returns true when user has paid payment', async () => {
-    mockQuery({ data: [{ id: 'pay_1' }], error: null })
-
-    const result = await hasPremiumAccess()
-
-    expect(result).toBe(true)
-  })
-
-  it('returns false when no paid payments', async () => {
-    const result = await hasPremiumAccess()
-
-    expect(result).toBe(false)
   })
 })
 

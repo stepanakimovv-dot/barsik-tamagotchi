@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import type { PriceKey } from '@/lib/stripe/prices';
 
 /** Старт checkout-сессии Stripe — общая для главной и тамагочи. */
-export function useCheckout() {
+export function useCheckout(priceKey: PriceKey) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,7 +16,7 @@ export function useCheckout() {
       const response = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceKey: 'test_item' }),
+        body: JSON.stringify({ priceKey }),
       });
 
       const data = (await response.json().catch(() => null)) as {

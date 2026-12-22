@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
-import { hasPremiumAccess } from '@/lib/supabase/payments';
+import { hasEntitlement } from '@/lib/supabase/entitlements';
+import { getAuthenticatedUserId } from '@/lib/supabase/server';
 
 /**
  * Отдача ассетов 3D-тамагочи под серверным премиум-гейтингом (задача 8, P3).
@@ -12,8 +13,9 @@ import { hasPremiumAccess } from '@/lib/supabase/payments';
  * и уводит сюда на /api/assets/...; middleware эти пути пропускает (matcher исключает *.js), поэтому
  * гейт обязан жить здесь.
  *
- * Доступ: hasPremiumAccess() читает payments cookie-клиентом под RLS (user_id = auth.uid()) —
- * идентичность из сессии, не из запроса; ошибка чтения → deny (fail-safe). Без премиума — 403.
+ * Доступ: hasEntitlement(userId, 'cat_premium_month') читает entitlements cookie-клиентом под RLS
+ * (user_id = auth.uid()) — идентичность из сессии, не из запроса; ошибка чтения → deny (fail-safe).
+ * Без активного entitlement — 403.
  */
 
 export const runtime = 'nodejs';
@@ -57,7 +59,8 @@ export async function GET(
     return new NextResponse('Not found', { status: 404 });
   }
 
-  if (!(await hasPremiumAccess())) {
+  const userId = await getAuthenticatedUserId();
+  if (!userId || !(await hasEntitlement(userId, 'cat_premium_month'))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
