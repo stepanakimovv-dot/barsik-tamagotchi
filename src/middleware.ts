@@ -1,24 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMiddlewareAuth } from '@/lib/supabase/middleware';
-
-/**
- * Маршруты, доступные без авторизации.
- * Всё остальное (включая / и /api/stripe/checkout) требует сессии Supabase.
- */
-const PUBLIC_PATHS = [
-  '/login',
-  '/register',
-  '/success',
-  '/cancel',
-  '/api/stripe/webhook',
-  '/api/auth/callback',
-];
-
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some(
-    (publicPath) => pathname === publicPath || pathname.startsWith(`${publicPath}/`)
-  );
-}
+import { isPublicPath } from '@/lib/auth/public-paths';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
