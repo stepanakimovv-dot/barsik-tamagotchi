@@ -20,7 +20,7 @@ const SUBSECTIONS: Subsection[] = [
     title: '3D-тамагочи Барсик',
     description: 'Интерактивный 3D-питомец: покорми, поиграй и понаблюдай за настроением.',
     href: '/tamagotchi',
-    badge: 'Требуется вход',
+   
   },
   {
     title: 'Галерея котиков',
