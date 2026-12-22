@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { SiteHeaderGate } from "@/components/site/SiteHeaderGate";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -30,7 +31,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} flex min-h-screen flex-col antialiased`}
       >
-        <SiteHeader />
+        <SiteHeaderGate>
+          <SiteHeader />
+        </SiteHeaderGate>
         <div className="flex flex-1 flex-col">{children}</div>
       </body>
     </html>

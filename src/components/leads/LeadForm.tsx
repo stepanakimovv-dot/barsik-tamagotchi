@@ -74,7 +74,7 @@ export function LeadForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-gray-200 bg-white/80 p-6 text-left text-gray-900 shadow-sm"
+      className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-gold-200 bg-white/90 p-6 text-left text-stone-900 shadow-sm"
     >
       <input type="hidden" name="utm_source" value={utmSource} />
       <input type="hidden" name="utm_medium" value={utmMedium} />
@@ -91,12 +91,12 @@ export function LeadForm() {
           placeholder="you@example.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-base font-normal"
+          className="rounded-lg border border-gold-200 bg-white px-3 py-2 text-base font-normal"
         />
       </label>
 
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Имя <span className="font-normal text-gray-500">(необязательно)</span>
+        Имя <span className="font-normal text-stone-500">(необязательно)</span>
         <input
           type="text"
           name="name"
@@ -105,7 +105,7 @@ export function LeadForm() {
           placeholder="Как к тебе обращаться"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className="rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-base font-normal"
+          className="rounded-lg border border-gold-200 bg-white px-3 py-2 text-base font-normal"
         />
       </label>
 
@@ -123,7 +123,7 @@ export function LeadForm() {
         />
       </div>
 
-      <label className="flex items-start gap-2 text-sm text-gray-700">
+      <label className="flex items-start gap-2 text-sm text-stone-700">
         <input
           type="checkbox"
           name="consent"
@@ -138,7 +138,7 @@ export function LeadForm() {
             href="/legal/privacy"
             target="_blank"
             rel="noreferrer"
-            className="font-medium underline"
+            className="font-medium text-gold-700 underline"
           >
             политикой обработки персональных данных
           </a>
@@ -148,7 +148,7 @@ export function LeadForm() {
       <button
         type="submit"
         disabled={loading}
-        className="rounded-xl bg-foreground px-8 py-3 text-base font-semibold text-background transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-xl bg-gold-600 px-8 py-3 text-base font-semibold text-white transition-colors hover:bg-gold-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading ? 'Отправляем...' : 'Получить мини-курс'}
       </button>

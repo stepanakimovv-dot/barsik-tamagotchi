@@ -1,11 +1,17 @@
 /**
  * Маршруты, доступные без авторизации.
- * Всё остальное (включая /, /tamagotchi, /api/assets, /learn, /api/stripe/checkout)
+ * Всё остальное (включая /tamagotchi, /gallery, /learn, /api/assets, /api/stripe/checkout)
  * требует сессии Supabase.
  *
  * Вынесено из middleware в отдельный модуль, чтобы покрыть правило unit-тестами.
  */
 export const PUBLIC_PATHS = [
+  '/',
+  '/programming',
+  '/blog',
+  '/travel',
+  '/support',
+  '/about',
   '/login',
   '/register',
   '/success',
@@ -21,6 +27,7 @@ export const PUBLIC_PATHS = [
 /**
  * Публичен ли путь. Совпадение точное или по вложенному пути:
  * `/legal` открывает `/legal` и `/legal/*`, но не `/legalize`.
+ * Для `/` вложенность не применяется: публичен только сам корень.
  */
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(

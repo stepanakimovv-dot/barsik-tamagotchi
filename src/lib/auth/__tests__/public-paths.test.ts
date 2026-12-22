@@ -3,6 +3,13 @@ import { isPublicPath } from '../public-paths';
 
 describe('isPublicPath', () => {
   it.each([
+    '/',
+    '/programming',
+    '/programming/frontend',
+    '/blog',
+    '/travel',
+    '/support',
+    '/about',
     '/login',
     '/login/callback',
     '/register',
@@ -24,7 +31,6 @@ describe('isPublicPath', () => {
   });
 
   it.each([
-    '/',
     '/gallery',
     '/tamagotchi',
     '/learn',
@@ -32,6 +38,7 @@ describe('isPublicPath', () => {
     '/api/assets/lib/three.min.js',
     '/api/stripe/checkout',
     '/api/stripe/checkout/extra',
+    '/sales',
     '/freelance',
     '/thanksgiving',
     '/legalize',

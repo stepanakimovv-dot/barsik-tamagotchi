@@ -15,11 +15,11 @@ export default function PrivacyPage() {
         Шаблон, заполнить перед запуском
       </div>
 
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+      <h1 className="font-display text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
         Политика обработки персональных данных
       </h1>
 
-      <div className="flex flex-col gap-4 text-base leading-7 text-gray-700">
+      <div className="flex flex-col gap-4 text-base leading-7 text-stone-600">
         <p>
           Это техническая заглушка. Перед запуском замените её на политику, соответствующую
           требованиям законодательства о персональных данных.
