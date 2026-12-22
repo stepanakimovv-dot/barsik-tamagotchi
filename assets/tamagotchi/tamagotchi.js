@@ -13,6 +13,8 @@ function tamaUserId() {
 }
 const TAMA_UID = tamaUserId();
 const KEY = TAMA_UID ? BASE_KEY + ':' + TAMA_UID : BASE_KEY;
+// Без авторизации userId пустой — облако недоступно, играем только на localStorage.
+const CLOUD_ENABLED = Boolean(TAMA_UID);
 
 // Задача 9: облако — source of truth, localStorage — кэш/офлайн-буфер.
 // hadLocalState — были ли данные локально (для одноразового переноса v1 → облако).
@@ -128,6 +130,7 @@ function cloudSend(snap, keepalive) {
 // Отправляем, только если снапшот отличается от последнего УСПЕШНО отправленного (dirty-детект).
 // force=true (выгрузка страницы) обходит guard inflight — повторная попытка вместо молчаливой потери.
 function cloudFlush(keepalive, force) {
+  if (!CLOUD_ENABLED) return;
   // До ответа cloudLoad НЕ отправляем: иначе дефолт нового устройства затрёт облако (гонка первых секунд).
   if (!cloud.ready) { cloud.pending = true; return; }
   if (cloud.inflight && !force) return;
@@ -140,6 +143,7 @@ function cloudFlush(keepalive, force) {
 
 // Дебаунс значимых действий: план на одно окно; таймер НЕ сбрасывается на каждом изменении.
 function cloudMarkDirty() {
+  if (!CLOUD_ENABLED) return;
   if (cloud.timer) return;
   cloud.timer = setTimeout(function () { cloud.timer = null; cloudFlush(false); }, CLOUD_DEBOUNCE);
 }
@@ -165,6 +169,7 @@ function applyRemote(state) {
 // ранние действия не улетают в облако; без локального кэша (новое устройство) облако применяется
 // целиком. Сравнение по last выполняется ТОЛЬКО когда локальный снапшот реально был (hadLocalState).
 function cloudLoad() {
+  if (!CLOUD_ENABLED) return;
   fetch('/api/tamagotchi/state', { credentials: 'same-origin' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (data) {

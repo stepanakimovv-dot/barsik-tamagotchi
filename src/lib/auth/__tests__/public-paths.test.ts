@@ -10,6 +10,8 @@ describe('isPublicPath', () => {
     '/travel',
     '/support',
     '/about',
+    '/tamagotchi',
+    '/tamagotchi/',
     '/login',
     '/login/callback',
     '/register',
@@ -32,12 +34,12 @@ describe('isPublicPath', () => {
 
   it.each([
     '/gallery',
-    '/tamagotchi',
     '/learn',
     '/learn/frontend',
     '/api/assets/lib/three.min.js',
     '/api/stripe/checkout',
     '/api/stripe/checkout/extra',
+    '/tamagotchi-extra',
     '/sales',
     '/freelance',
     '/thanksgiving',

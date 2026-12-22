@@ -1,6 +1,6 @@
 /**
  * Маршруты, доступные без авторизации.
- * Всё остальное (включая /tamagotchi, /gallery, /learn, /api/assets, /api/stripe/checkout)
+ * Всё остальное (включая /gallery, /learn, /api/assets, /api/stripe/checkout)
  * требует сессии Supabase.
  *
  * Вынесено из middleware в отдельный модуль, чтобы покрыть правило unit-тестами.
@@ -12,6 +12,7 @@ export const PUBLIC_PATHS = [
   '/travel',
   '/support',
   '/about',
+  '/tamagotchi',
   '/login',
   '/register',
   '/success',

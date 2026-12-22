@@ -3,9 +3,10 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { hasEntitlement } from '@/lib/supabase/entitlements';
 import { getAuthenticatedUserId } from '@/lib/supabase/server';
+import { PAYWALL_ENABLED } from '@/lib/paywall';
 
 /**
- * Отдача ассетов 3D-тамагочи под серверным премиум-гейтингом (задача 8, P3).
+ * Отдача ассетов 3D-тамагочи (задача 8, P3).
  *
  * Скрипты физически лежат вне public/ — в assets/tamagotchi/ (каталог статически не отдаётся),
  * поэтому добраться до них можно только через этот хендлер. URL загрузки не меняются:
@@ -13,9 +14,9 @@ import { getAuthenticatedUserId } from '@/lib/supabase/server';
  * и уводит сюда на /api/assets/...; middleware эти пути пропускает (matcher исключает *.js), поэтому
  * гейт обязан жить здесь.
  *
- * Доступ: hasEntitlement(userId, 'cat_premium_month') читает entitlements cookie-клиентом под RLS
- * (user_id = auth.uid()) — идентичность из сессии, не из запроса; ошибка чтения → deny (fail-safe).
- * Без активного entitlement — 403.
+ * Пока PAYWALL_ENABLED выключен (оплаты нет), ассеты отдаются без проверки entitlement.
+ * При включённом флаге доступ проверяется через hasEntitlement(userId, 'cat_premium_month')
+ * (cookie-клиент под RLS, ошибка чтения → deny); без активного entitlement — 403.
  */
 
 export const runtime = 'nodejs';
@@ -59,9 +60,11 @@ export async function GET(
     return new NextResponse('Not found', { status: 404 });
   }
 
-  const userId = await getAuthenticatedUserId();
-  if (!userId || !(await hasEntitlement(userId, 'cat_premium_month'))) {
-    return new NextResponse('Forbidden', { status: 403 });
+  if (PAYWALL_ENABLED) {
+    const userId = await getAuthenticatedUserId();
+    if (!userId || !(await hasEntitlement(userId, 'cat_premium_month'))) {
+      return new NextResponse('Forbidden', { status: 403 });
+    }
   }
 
   let data: Buffer;
