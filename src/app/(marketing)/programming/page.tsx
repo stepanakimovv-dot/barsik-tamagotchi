@@ -7,22 +7,37 @@ export const metadata: Metadata = {
   description: 'Понятные уроки, практика и проекты по программированию для новичков.',
 };
 
-const SUBSECTIONS = [
+type Subsection = {
+  title: string;
+  description: string;
+  href: string;
+  badge?: string;
+  external?: boolean;
+};
+
+const SUBSECTIONS: Subsection[] = [
   {
-    title: 'Frontend с нуля',
-    description: 'HTML, CSS и JavaScript без предварительного опыта.',
+    title: '3D-тамагочи Барсик',
+    description: 'Интерактивный 3D-питомец: покорми, поиграй и понаблюдай за настроением.',
+    href: '/tamagotchi',
+    badge: 'Требуется вход',
   },
   {
-    title: 'JavaScript и DOM',
-    description: 'Оживляем страницы: события, элементы и простая логика.',
+    title: 'Галерея котиков',
+    description: 'Коллекция котиков и визуальных экспериментов проекта.',
+    href: '/gallery',
+    badge: 'Требуется вход',
   },
   {
-    title: 'Мини-проекты',
-    description: 'Небольшие практики, чтобы закрепить каждую тему.',
+    title: 'Проекты и код',
+    description: 'Исходники и эксперименты проекта на GitHub.',
+    href: 'https://github.com/stepanakimovv-dot/barsik-tamagotchi',
+    external: true,
   },
   {
-    title: 'Тамагочи',
-    description: '3D-питомец и интерактивные эксперименты — карточка скоро откроется.',
+    title: 'Курс Frontend',
+    description: 'Стартовый мини-курс по HTML, CSS и JavaScript — бесплатно.',
+    href: '/free',
   },
 ];
 
@@ -43,21 +58,44 @@ export default function ProgrammingPage() {
       <section className="flex flex-col gap-6">
         <h2 className="font-display text-2xl font-semibold text-stone-900">Подразделы</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          {SUBSECTIONS.map((item) => (
-            <Link
-              key={item.title}
-              href="#"
-              className="group flex flex-col gap-2 rounded-2xl border border-gold-200 bg-white p-6 text-stone-900 transition-all hover:-translate-y-0.5 hover:border-gold-500 hover:shadow-sm"
-            >
-              <span className="flex items-start justify-between gap-3">
-                <span className="font-display text-xl font-semibold">{item.title}</span>
-                <span className="shrink-0 rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-700">
-                  Скоро
+          {SUBSECTIONS.map((item) => {
+            const content = (
+              <>
+                <span className="flex items-start justify-between gap-3">
+                  <span className="font-display text-xl font-semibold">{item.title}</span>
+                  {item.badge && (
+                    <span className="shrink-0 rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-700">
+                      {item.badge}
+                    </span>
+                  )}
                 </span>
-              </span>
-              <span className="text-sm leading-6 text-stone-600">{item.description}</span>
-            </Link>
-          ))}
+                <span className="text-sm leading-6 text-stone-600">{item.description}</span>
+              </>
+            );
+
+            const className =
+              'group flex flex-col gap-2 rounded-2xl border border-gold-200 bg-white p-6 text-stone-900 transition-all hover:-translate-y-0.5 hover:border-gold-500 hover:shadow-sm';
+
+            if (item.external) {
+              return (
+                <a
+                  key={item.title}
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={className}
+                >
+                  {content}
+                </a>
+              );
+            }
+
+            return (
+              <Link key={item.title} href={item.href} className={className}>
+                {content}
+              </Link>
+            );
+          })}
         </div>
       </section>
 
