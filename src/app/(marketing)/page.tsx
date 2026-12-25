@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PlanetGate } from '@/components/site/PlanetGate';
 import { SectionNav } from '@/components/site/SectionNav';
 
 export const metadata: Metadata = {
@@ -26,6 +27,8 @@ const TRUST_FACTS = [
 export default function MarketingHomePage() {
   return (
     <main className="flex flex-1 flex-col">
+      <PlanetGate />
+
       <section className="relative overflow-hidden border-b border-gold-200/70">
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(230,193,90,0.28),_transparent_60%)]"
