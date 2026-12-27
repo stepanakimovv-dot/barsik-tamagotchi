@@ -8,6 +8,7 @@
 export const PUBLIC_PATHS = [
   '/',
   '/projects',
+  '/tesla',
   '/programming',
   '/blog',
   '/travel',

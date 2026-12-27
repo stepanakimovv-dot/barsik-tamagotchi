@@ -23,6 +23,11 @@ const SUBSECTIONS: Subsection[] = [
    
   },
   {
+    title: 'Мастерская Теслы',
+    description: '3D-головоломки с шестерёнками: предскажи, как сработает механизм.',
+    href: '/tesla',
+  },
+  {
     title: 'Галерея котиков',
     description: 'Коллекция котиков и визуальных экспериментов проекта.',
     href: '/gallery',
@@ -35,9 +40,9 @@ const SUBSECTIONS: Subsection[] = [
     external: true,
   },
   {
-    title: 'Курс Frontend',
-    description: 'Стартовый мини-курс по HTML, CSS и JavaScript — бесплатно.',
-    href: '/free',
+    title: 'Курс «Кот-фронтендер»',
+    description: 'Frontend с нуля: 6 недель, 18 уроков, 3 тарифа и первый проект в портфолио.',
+    href: '/programming/frontend',
   },
 ];
 

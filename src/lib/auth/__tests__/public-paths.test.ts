@@ -6,6 +6,7 @@ describe('isPublicPath', () => {
     '/',
     '/projects',
     '/projects/tea-studio.html',
+    '/tesla',
     '/programming',
     '/programming/frontend',
     '/blog',

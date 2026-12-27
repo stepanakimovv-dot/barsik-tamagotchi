@@ -44,6 +44,7 @@ body {
 .space-fallback-hint {
   display: none;
 }
-#space-planets[data-webgl='fail'] + .space-fallback-hint {
+#space-planets[data-webgl='fail'] + .space-fallback-hint,
+#tesla-scene[data-webgl='fail'] + .space-fallback-hint {
   display: flex;
 }

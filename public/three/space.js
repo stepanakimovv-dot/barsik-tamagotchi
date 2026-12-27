@@ -411,6 +411,10 @@
         starGlow.scale.set(5.2 * pulse, 5.2 * pulse, 1);
       }
 
+      // Параллакс звёздного поля за курсором (лёгкая реакция на мышь).
+      starField.rotation.y += (pointer.x * 0.12 - starField.rotation.y) * 0.04;
+      starField.rotation.x += (-pointer.y * 0.08 - starField.rotation.x) * 0.04;
+
       // Наведение: луч из камеры в точку курсора.
       if (!dragging) {
         raycaster.setFromCamera(pointer, camera);
