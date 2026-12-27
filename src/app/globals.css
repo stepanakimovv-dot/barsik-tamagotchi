@@ -3,25 +3,47 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #fcfaf5;
+  --foreground: #1c1917;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
   }
+
+  /* Мягкое пульсирующее золотое свечение для кнопки-портала. */
+  .portal-glow {
+    animation: portal-glow 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes portal-glow {
+  0%,
+  100% {
+    box-shadow: 0 1px 0 0 rgba(212, 167, 44, 0.4), 0 10px 26px -10px rgba(212, 167, 44, 0.95);
+  }
+  50% {
+    box-shadow: 0 0 22px 4px rgba(212, 167, 44, 0.55), 0 10px 26px -10px rgba(212, 167, 44, 0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-glow {
+    animation: none;
+  }
+}
+
+/* Фолбэк 3D-сцены «Наши миры» при отсутствии WebGL. */
+.space-fallback-hint {
+  display: none;
+}
+#space-planets[data-webgl='fail'] + .space-fallback-hint {
+  display: flex;
 }

@@ -1,4 +1,4 @@
-export type SectionKey = 'programming' | 'blog' | 'travel' | 'support';
+export type SectionKey = 'projects' | 'programming' | 'blog' | 'travel' | 'support';
 
 export interface SiteSection {
   key: SectionKey;
@@ -7,14 +7,25 @@ export interface SiteSection {
   description: string;
   emoji: string;
   accent: string;
+  /** Особая подпись-кнопка карточки. Если задана — рисуем золотую кнопку «портал». */
+  cta?: string;
 }
 
 /**
  * Единый источник разделов публичного сайта.
  * Порядок задаёт и навигацию, и циклический prev/next:
- * programming -> blog -> travel -> support -> programming.
+ * projects -> programming -> blog -> travel -> support -> projects.
  */
 export const SECTIONS: readonly SiteSection[] = [
+  {
+    key: 'projects',
+    href: '/projects',
+    title: 'Наши миры',
+    description: 'Веб-разработка Пятнышка и Звёздочки: живые сайты и инструменты.',
+    emoji: '🪐',
+    accent: '#2E7FA8',
+    cta: 'Открыть портал',
+  },
   {
     key: 'programming',
     href: '/programming',

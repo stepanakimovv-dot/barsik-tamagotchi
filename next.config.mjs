@@ -12,6 +12,18 @@ const nextConfig = {
    * уводит его в гейтед-хендлер /api/assets/... Публичные копии в public/ удалены — обходного
    * пути по прямому URL нет.
    */
+
+  experimental: {
+    /**
+     * Serverless-бандл (Vercel): приватные 3D-ассеты тамагочи читаются из fs
+     * динамическим путём (process.cwd()/assets/tamagotchi), поэтому включаем их
+     * в трассировку файлов вручную — иначе Route Handler вернёт 404 на проде.
+     */
+    outputFileTracingIncludes: {
+      '/api/assets/[...path]': ['./assets/tamagotchi/**'],
+    },
+  },
+
   async rewrites() {
     return {
       beforeFiles: [

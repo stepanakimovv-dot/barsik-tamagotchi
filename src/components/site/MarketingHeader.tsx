@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { MouseEvent } from 'react';
 import { SECTIONS } from '@/lib/site/sections';
+import { Emblem } from '@/components/site/Emblem';
 
 /** Публичная шапка marketing-страниц: логотип, разделы, CTA на /free. */
 export function MarketingHeader() {
@@ -29,8 +30,12 @@ export function MarketingHeader() {
           >
             ←
           </Link>
-          <Link href="/" className="font-display text-xl font-bold text-stone-900">
-            Cat Program City
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-display text-xl font-bold text-stone-900"
+          >
+            <Emblem size={28} />
+            <span>Cat Program City</span>
           </Link>
         </div>
 

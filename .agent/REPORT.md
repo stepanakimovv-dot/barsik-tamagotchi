@@ -1,3 +1,59 @@
+## 2026-12-27 — BATCH-006 (шаг 2): «Наши миры» — космический интерактивный 3D-лендинг
+- Задача: по желанию Спеки превратить раздел «Наши миры» в отдельный тёмный лендинг (отличается от основного сайта) с интерактивной 3D-планетной системой: вращение мышкой, реакция на наведение, клик → демо. Главную вернуть к прежнему плотному виду (4 карточки) и явно связать раздел с «веб-разработкой Пятнышко и Звёздочки».
+- Сделано: `assets/tamagotchi/three.min.js` скопирован в публичный `public/three/three.min.js` (защищённый rewrite `/lib/three.min.js` не затронут). Написан `public/three/space.js` — ванильная Three.js-сцена: центральная пульсирующая Звёздочка + 4 планеты с процедурными canvas-текстурами «пятнышки→звёздочки», кольцо у последней, ореолы, звёздное поле; вращение перетаскиванием с инерцией, автовращение, hover-подсветка/увеличение/подпись через raycaster, клик → переход; учёт `prefers-reduced-motion` и фолбэк без WebGL. Создан `src/components/site/SpacePlanets.tsx` (клиент: грузит three.min.js → space.js по цепочке, init/destroy через window). Переписан `src/app/(marketing)/projects/page.tsx` на тёмную «ночную» тему (night-900, звёзды, свечения, 3D-сцена + тёмные карточки демо). `SectionNav.tsx` вернул 4 карточки (портал убран из сетки). Hero главной получил золотую кнопку «Открыть портал →» + подпись «веб-разработка Пятнышко и Звёздочки». `sections.ts`: описание раздела обновлено. `globals.css`: фолбэк `.space-fallback-hint`.
+- Проверки: `node --check public/three/space.js` 0; `npx tsc --noEmit` 0; `npm run lint` — без ошибок; `npm test` — 46/46; `npm run build` 0 (/projects 3.28 kB, three.min.js вне бандла); dev-сервер: `/` 200 (кнопка-портал, без баннера), `/projects` 200 (`data-planets`, `space-planets`), `/three/three.min.js` 200 (603 445 байт), `/three/space.js` 200 (16 749 байт). Платежи, Supabase, авторизация, PlanetGate и музыка не изменялись.
+
+## 2026-12-27 — BATCH-006 (шаг 1): раздел «Наши миры» — портал в портфолио Specki & Astra
+- Задача: соединить основной сайт с демо-комплектом студии (`Showcase\`) через отдельный раздел с золотой кнопкой, которая заинтересует покупателей.
+- Сделано: 4 демо-сайта скопированы из `Showcase\` в `public\projects\` (`tea-studio.html`, `yoga-studio.html`, `eco-farm.html`, `calculator.html`); в каждом ссылка «в портфолио» (`../index.html`) заменена на `/projects`. В `src\lib\site\sections.ts` добавлен раздел `projects` («Наши миры», `/projects`, голубой акцент #2E7FA8) и необязательное поле `cta?: string`. `SectionIcon.tsx`: иконка-звезда портала. `SectionCard.tsx`: золотая градиентная кнопка «Открыть портал» с пульсирующим свечением, голубое свечение и усиленная рамка; `globals.css`: `@keyframes portal-glow` + `prefers-reduced-motion`. `SectionNav.tsx`: карточка портала занимает всю строку (`lg:col-span-4`). Создана страница `src\app\(marketing)\projects\page.tsx` — «Наши миры»: эмблема, свечения, звёздная пыль, 4 карточки демо с золотыми кнопками «Открыть мир», `PrevNextNav`. `public-paths.ts`: добавлен `/projects`; `public-paths.test.ts`: +2 кейса (`/projects`, `/projects/tea-studio.html`).
+- Проверки: `npx tsc --noEmit` 0; `npm run lint` — без ошибок; `npm test` — 46/46; dev-сервер: `/` 200 (`portal-glow` и ссылка `/projects` присутствуют), `/projects` 200 (ссылки на демо есть), `tea-studio.html` / `yoga-studio.html` / `eco-farm.html` / `calculator.html` — 200, обратная ссылка ведёт на `/projects`. Платежи, Supabase, авторизация, PlanetGate и музыка не изменялись.
+
+## 2026-12-27 — BATCH-012 (этапы A и B): визуальное обновление Cat Program City («Тёплый космос»)
+- Задача: фирменный стиль и обновление главной (этапы A и B по плану PLAN). Планету и музыку не трогать.
+- Сделано: созданы `src/components/site/Emblem.tsx` (SVG-эмблема «пятна гепарда → созвездия») и `src/components/site/SectionIcon.tsx` (SVG-иконки разделов вместо эмодзи). `tailwind.config.ts`: добавлены шкалы `azure` (голубой акцент #74C9FF) и `night`. `src/app/globals.css`: тёплая тема (#fcfaf5 / #1c1917), шрифт Geist, убран дефолт Next.js. `SectionCard.tsx`: SVG-иконка + золотое свечение при наведении. `(marketing)/page.tsx`: hero с эмблемой, голубым свечением и звёздной пылью, подпись «Specki & Astra». `MarketingHeader.tsx` и `MarketingFooter.tsx`: эмблема.
+- Проверки: `npx tsc --noEmit` exit 0; `npm run lint` — без ошибок; `npm test` — 44/44; `npm run build` exit 0. PlanetGate, SiteMusicPlayer, платежи, Supabase, авторизация не изменялись.
+
+## 2026-12-27 — BATCH-000.1: ASTRA AI ENGINEERING PIPELINE (SPECS, память/процесс, не код)
+- Создано: PIPELINE (10 документов), INBOX (1), TEMPLATES (8), tools (5 локальных скриптов: validate-specs, validate-links, validate-encoding, spec-stats, build-task-context). Обновлены EXECUTOR_RULES, TOKEN_BUDGET, QUALITY_GATES, INDEX, MASTER_PLAN, CHECKPOINT, PROGRESS, CURRENT_TASK; дополнены EXECUTION_PROTOCOL, CORE, DECISIONS.
+- Проверки: исправлено повреждение кириллицы при записи через PowerShell исправлено через Node.js с String.fromCharCode.
+- Проверки: node --check 5/5 exit 0; validate-specs OK (155); validate-links OK (63); validate-encoding OK (56, bom=0); spec-stats OK; tsc 0; lint 0; tests 44/44.
+
+## 2026-12-27 — BATCH-001: автономный демонстрационный комплект веб-студии (`Showcase\`, статус REVIEW)
+- Задача: создать локальный автономный комплект портфолио и 4 демо-проекта для показа клиентам без хостинга/домена.
+- Сделано: созданы 12 файлов в `D:\Cat_program_sity\Showcase\`: `index.html` (портфолио Specki & Astra), `tea-studio\index.html` (DEMO-001 «Тихий лист»), `yoga-studio\index.html` (DEMO-002 «Дыхание»), `eco-farm\index.html` (DEMO-008 «Росток»), `calculator\index.html` (DEMO-011 калькулятор), `README.md`, 6 коммерческих документов в `commercial\` (`CLIENT_BRIEF.md`, `PROPOSAL.md`, `SERVICES.md`, `PRICES.md`, `ORDER_CALC.md`, `FEEDBACK.md`). Обновлены статусы в `SPECS\` (`APPROVALS`, `CURRENT_TASK`, `MASTER_PLAN`, `PROGRESS`, `CHECKPOINT`, разделы `04..07`).
+- Проверки: `node --check` для `<script>` всех 5 HTML-файлов — exit 0; внешних URL (`http://`/`https://`) — нет; все относительные ссылки существуют; калькулятор проверен по 5 сценариям (5000/13000/16000/23000/7000) и защите NaN/границ; `npx tsc --noEmit` — exit 0; `npm run lint` — без ошибок/предупреждений; `npm test` — 44/44 тестов, exit 0. Ожидает ручного просмотра в браузере (360–1920 px). Основной сайт и Stripe не изменялись; `PRIVATE.md` не открывался; Git не использовался.
+
+
+## 2026-12-27 — BATCH-000: система спецификаций (SPECS, память/процесс, не код)
+- Задача: создать в корне проекта хранилище детальных ТЗ для экономичной модели-исполнителя (DeepSeek).
+- Сделано: директория SPECS\ — управляющие документы (INDEX, README, MASTER_PLAN, EXECUTOR_RULES, CURRENT_TASK, NEXT_TASK, CHECKPOINT, PROGRESS, QUALITY_GATES, TOKEN_BUDGET, BLOCKERS, APPROVALS); каталог 155 задач в 17 тематических разделах (00_GOVERNANCE … 16_QUALITY); детальная спецификация BATCH-001 (демо-комплект веб-студии Specki & Astra: портфолио, чайная студия, йога, экоферма, калькулятор стоимости, коммерческие материалы с анкетой клиента и предложением).
+- Проверки: все 28 целевых файлов внутренних ссылок существуют; UTF-8 без BOM; npx tsc --noEmit — exit 0; npm run lint — «No ESLint warnings or errors»; npm test — 44/44 тестов, exit 0. Реализация сайтов НЕ запускалась; основной сайт и Stripe не изменялись; личный файл PRIVATE.md не открывался; Git не использовался.
+
+
+## 2026-12-27 — Astra Memory № 3.1 (контроль качества, память)
+- Задача: устранить недочёты обновления № 3 и продемонстрировать проверки.
+- Сделано: Markdown-ссылки в INDEX (culture, permaculture, economics, botany); восстановлена запись обновления №2 в HANDOFF; убран дублирующий заголовок «Направления» в robot-island; устаревшая строка об аниме в DECISIONS заменена актуальной; единая маркировка «Статус оценок» добавлена в 22 документа экономической библиотеки.
+- Проверки: node context.cjs (min/full + ветки) — [ok]; npx tsc --noEmit — exit 0; npm run lint — «No ESLint warnings or errors»; npm test — 44/44 тестов, exit 0. Личный файл PRIVATE.md не открывался; код сайта и Stripe не изменялись.
+
+
+## 2026-12-27 — Astra Memory обновление № 3 (память, не код)
+- Задача: сохранить культурные предпочтения Спеки, пермакультуру, энергетику, экономическую модель, расширить концепцию острова роботов и исправить недочёты обновления № 2.
+- Сделано: создано 48 документов — культура (5), пермакультура (14), экономика (23), проектные ветки (6: reserve-vision, alternative-energy, autonomous-systems, earth-research, financial-strategy, community); расширен robot-island (союз людей, машин и ИИ); обновлены PRIORITIES (финансовая независимость — приоритет №1), PROJECTS, studio, research, nature-reserve (классификация животных и природное хозяйство), DECISIONS, HANDOFF, сессия sessions/2026-12-27.md; усилен EXECUTION_PROTOCOL (конфиденциальность, достоверность, отчётность); исправлена незавершённая формулировка отчёта № 2.
+- Проверки: node context.cjs (min/full + ветки nature-reserve, research, reserve-vision, alternative-energy, autonomous-systems, earth-research, financial-strategy, community, robot-island) — все [ok]; npx tsc --noEmit — exit 0; npm run lint — «No ESLint warnings or errors»; npm test — 44/44 тестов (3 файла), exit 0. Исходный код сайта и платёжная система (Stripe) не изменялись; личный файл PRIVATE.md не открывался.
+
+
+## 2026-12-27 — Astra Memory обновление № 2 (память, не код)
+- Задача: сохранить дополнения Спеки — личную информацию, каталог животных (зубр/бизон/зубробизон, тяжеловозы, маламут), растения, ботаническую библиотеку и протокол PLAN→ACT.
+- Сделано: PRIVATE.md (личное, исключён из Git через .gitignore), обновлён nature-reserve.md (животные, растения, раздел «Грибы», ссылка на библиотеку), создана ботаническая библиотека knowledge/botany (INDEX, SLAVIC_PLANTS, SACRED_TREES, PHYTONCIDES, FOREST_HEALTH, CEDARS, ETHNOBOTANY, OLIVES, SOURCES, PASSPORT_TEMPLATE), EXECUTION_PROTOCOL.md, обновлены CORE/DECISIONS/research/HANDOFF, сессия sessions/2026-12-27.md.
+- Проверки: node context.cjs (min/work с ветками nature-reserve, research, full) — успешно; npx tsc --noEmit — exit 0; npm run lint — «No ESLint warnings or errors»; npm test — 44/44 тестов (3 файла). Исходный код сайта и платёжная система (Stripe) не изменялись.
+
+
+## 2026-12-26 — Заполнение памяти Астры (AstraLocal/memory)
+- Задача: по итогам знакомства сохранить портрет Степана/Specki, характер Астры, принципы дуэта, карту проектов и каталог заповедника.
+- Сделано: CORE.md (Астра/Асти, принципы), AUTHOR.md (портрет, интересы, музыка, навыки), PROJECTS.md (карта проектов), PRIORITIES.md (мечты и направления), DECISIONS.md (согласованные решения), HANDOFF.md (точка продолжения), ветки nature-reserve/cat-program-city/cybersuit/robot-island/studio/research, сессия sessions/2026-12-26.md.
+- Проверки: структура памяти совместима с tools/context.cjs (CORE→PRIORITIES→PROJECTS→HANDOFF + ветка + сессия); платёжный код Stripe не затрагивался.
+
+
 ## 2026-12-19 (P3, задача 9 — облачное состояние тамагочи: миграция БД + API-роут + патч клиента)
 - Задача: убрать localStorage как источник истины — облако (Supabase) source of truth, localStorage —
   кэш/офлайн-буфер; одноразовая миграция v1 → облако; оффлайн-очередь

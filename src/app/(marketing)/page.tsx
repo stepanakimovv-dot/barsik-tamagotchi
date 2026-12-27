@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PlanetGate } from '@/components/site/PlanetGate';
 import { SectionNav } from '@/components/site/SectionNav';
+import { Emblem } from '@/components/site/Emblem';
 
 export const metadata: Metadata = {
   title: 'Cat Program City — программирование, блог, путешествия и поддержка',
@@ -34,9 +35,22 @@ export default function MarketingHomePage() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(230,193,90,0.28),_transparent_60%)]"
           aria-hidden="true"
         />
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,_rgba(116,201,255,0.20),_transparent_45%)]"
+          aria-hidden="true"
+        />
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <span className="absolute left-[10%] top-[18%] h-1 w-1 rounded-full bg-azure-400/70" />
+          <span className="absolute left-[22%] top-[68%] h-1.5 w-1.5 rounded-full bg-gold-400/60" />
+          <span className="absolute left-[76%] top-[24%] h-1 w-1 rounded-full bg-azure-400/70" />
+          <span className="absolute left-[88%] top-[62%] h-1 w-1 rounded-full bg-gold-400/60" />
+          <span className="absolute left-[64%] top-[80%] h-1 w-1 rounded-full bg-azure-300/70" />
+          <span className="absolute left-[34%] top-[30%] h-1 w-1 rounded-full bg-gold-300/70" />
+        </div>
         <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 py-24 text-center sm:py-32">
+          <Emblem size={76} className="drop-shadow-[0_0_18px_rgba(116,201,255,0.35)]" />
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-gold-700">
-            Добро пожаловать
+            Specki &amp; Astra · Добро пожаловать
           </p>
           <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-stone-900 sm:text-6xl">
             Cat Program City
@@ -65,6 +79,19 @@ export default function MarketingHomePage() {
             >
               Поддержать проект
             </Link>
+          </div>
+
+          <div className="flex flex-col items-center gap-1.5 pt-2">
+            <Link
+              href="/projects"
+              className="portal-glow inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500 px-7 py-3 text-base font-bold text-night-900 ring-1 ring-gold-600/30 transition-transform hover:scale-[1.03]"
+            >
+              Открыть портал
+              <span aria-hidden="true">→</span>
+            </Link>
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
+              веб-разработка Пятнышко и Звёздочки
+            </span>
           </div>
         </div>
       </section>

@@ -6,3 +6,9 @@
 - Never run `git commit`, `git add`, `git push`, `git reset`, `git rebase`, or `git checkout` without an explicit user command: "коммить", "пуш", "закоммить", "сделай коммит".
 - If a git command is needed, first explain what you plan to run and wait for user approval.
 - Do not stage or commit files automatically after making changes.
+
+## Правило явной отправки
+- Переключение PLAN ↔ ACT само по себе не является командой пользователя и не разрешает начинать работу.
+- Автоматический режим смены сообщения без явного нажатия пользователем кнопки отправки не считается подтверждением задачи.
+- При случайном переключении режима не начинать новую задачу и не изменять файлы.
+- Ждать явную команду пользователя в тексте сообщения.

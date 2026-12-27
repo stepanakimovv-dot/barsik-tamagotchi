@@ -1,7 +1,7 @@
 import { SECTIONS } from '@/lib/site/sections';
 import { SectionCard } from './SectionCard';
 
-/** Сетка из четырёх карточек разделов на главной. */
+/** Сетка из четырёх карточек разделов на главной (портал «Наши миры» — в шапке и hero). */
 export function SectionNav() {
   return (
     <section id="sections" className="w-full scroll-mt-24">
@@ -14,9 +14,11 @@ export function SectionNav() {
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {SECTIONS.map((section) => (
-            <SectionCard key={section.key} section={section} />
-          ))}
+          {SECTIONS
+            .filter((section) => section.key !== 'projects')
+            .map((section) => (
+              <SectionCard key={section.key} section={section} />
+            ))}
         </div>
       </div>
     </section>

@@ -27,4 +27,17 @@ next-env.d.ts
 # Локальные бинарники Stripe CLI
 stripe.exe
 
+# Личная память Астры (не хранится в Git)
+/AstraLocal/
+
+# Локальные/служебные файлы (не для репозитория)
+.dev-server.log
+/AstraLink*/
+/AstraLink3.zip
+/AstraSeed/
+/Showcase/
+/MEMORY.md
+/SPECS/
+/TASKS.md
+
 

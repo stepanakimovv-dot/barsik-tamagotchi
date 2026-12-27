@@ -4,6 +4,8 @@ import { isPublicPath } from '../public-paths';
 describe('isPublicPath', () => {
   it.each([
     '/',
+    '/projects',
+    '/projects/tea-studio.html',
     '/programming',
     '/programming/frontend',
     '/blog',
