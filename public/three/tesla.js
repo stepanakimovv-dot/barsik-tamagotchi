@@ -50,6 +50,7 @@
   }
 
   // Буква-метка (А, Б, В…) на прозрачном канвасе.
+  // Ремень строится в setLevel как замкнутая лента: две касательные + две дуги.
   function makeLabelTexture(THREE, letter) {
     var c = document.createElement('canvas');
     c.width = 64;
@@ -128,11 +129,15 @@
         l.material.map.dispose();
         l.material.dispose();
       });
+      var disposedBeltMaterials = [];
       while (beltsGroup.children.length) {
         var c = beltsGroup.children[0];
         beltsGroup.remove(c);
         if (c.geometry) c.geometry.dispose();
-        if (c.material) c.material.dispose();
+        if (c.material && disposedBeltMaterials.indexOf(c.material) === -1) {
+          disposedBeltMaterials.push(c.material);
+          c.material.dispose();
+        }
       }
       gearMeshes = [];
       labels = [];
@@ -180,25 +185,94 @@
         labels.push(label);
       });
 
-      if (config && config.belts) {
-        config.belts.forEach(function (b) {
+      if (config && config.belts && config.belts.length > 0) {
+        addBelts(config.belts);
+      }
+
+      function addBelts(belts) {
+        var BELT_THICKNESS = 0.18;
+        var BELT_Z = 0.32;
+        var BELT_DEPTH = 0.26;
+        var mat = new THREE.MeshStandardMaterial({
+          color: 0xe07a3f,
+          roughness: 0.5,
+          metalness: 0.25,
+          emissive: 0x3a1a08,
+          emissiveIntensity: 0.35,
+        });
+
+        function visualRadius(spec) {
+          // У зубчатой шестерни наружный радиус учитывает высоту зуба.
+          return spec.teeth ? spec.radius * 1.22 : spec.radius;
+        }
+
+        function addStrap(x1, y1, x2, y2) {
+          var dx = x2 - x1;
+          var dy = y2 - y1;
+          var len = Math.sqrt(dx * dx + dy * dy) + 0.04;
+          var strap = new THREE.Mesh(
+            new THREE.BoxGeometry(len, BELT_THICKNESS, BELT_DEPTH),
+            mat
+          );
+          strap.position.set((x1 + x2) / 2, (y1 + y2) / 2, BELT_Z);
+          strap.rotation.z = Math.atan2(dy, dx);
+          beltsGroup.add(strap);
+        }
+
+        function addArc(cx, cy, radius, start, length) {
+          var arc = new THREE.Mesh(
+            new THREE.RingGeometry(
+              radius - BELT_THICKNESS / 2,
+              radius + BELT_THICKNESS / 2,
+              32,
+              1,
+              start,
+              length
+            ),
+            mat
+          );
+          arc.position.set(cx, cy, BELT_Z);
+          beltsGroup.add(arc);
+        }
+
+        belts.forEach(function (b) {
           var g1 = gearSpecs[b.a];
           var g2 = gearSpecs[b.b];
           if (!g1 || !g2) return;
-          var midX = (g1.x + g2.x) / 2;
-          var span = Math.abs(g2.x - g1.x);
-          var y = (g1.y + g2.y) / 2;
-          var r = g1.radius;
-          var mat = new THREE.MeshStandardMaterial({
-            color: 0x5a3d24,
-            roughness: 0.65,
-            metalness: 0.2,
-          });
-          [-1, 1].forEach(function (side) {
-            var strap = new THREE.Mesh(new THREE.BoxGeometry(span, 0.16, 0.6), mat);
-            strap.position.set(midX, y + r * side, 0);
-            beltsGroup.add(strap);
-          });
+
+          var dx = g2.x - g1.x;
+          var dy = g2.y - g1.y;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 0.001) return;
+
+          // Радиусы по осевой линии ремня: внутренняя кромка касается шкивов.
+          var r1 = visualRadius(g1) + BELT_THICKNESS / 2;
+          var r2 = visualRadius(g2) + BELT_THICKNESS / 2;
+          var theta = Math.atan2(dy, dx);
+          var ratio = (r1 - r2) / dist;
+          if (ratio > 1) ratio = 1;
+          if (ratio < -1) ratio = -1;
+          var beta = Math.acos(ratio);
+
+          // Две прямые ветви ремня по внешним касательным.
+          var angleTop = theta + beta;
+          var angleBottom = theta - beta;
+          addStrap(
+            g1.x + r1 * Math.cos(angleTop),
+            g1.y + r1 * Math.sin(angleTop),
+            g2.x + r2 * Math.cos(angleTop),
+            g2.y + r2 * Math.sin(angleTop)
+          );
+          addStrap(
+            g1.x + r1 * Math.cos(angleBottom),
+            g1.y + r1 * Math.sin(angleBottom),
+            g2.x + r2 * Math.cos(angleBottom),
+            g2.y + r2 * Math.sin(angleBottom)
+          );
+
+          // Замкнутая полоса: дуги вокруг внешних сторон обоих шкивов.
+          addArc(g1.x, g1.y, r1, angleTop, Math.PI * 2 - 2 * beta);
+          addArc(g2.x, g2.y, r2, angleBottom, 2 * beta);
         });
       }
     }
