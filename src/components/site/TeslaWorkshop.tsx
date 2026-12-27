@@ -10,6 +10,7 @@ type TeslaWindow = {
   __teslaInit?: () => void;
   __teslaSetLevel?: (config: MechanismConfig) => void;
   __teslaReveal?: () => void;
+  __teslaSpark?: (options?: { success?: boolean }) => void;
   __teslaReset?: () => void;
   __teslaDestroy?: () => void;
 };
@@ -56,7 +57,9 @@ export function TeslaWorkshop() {
       const ok = i === LEVELS[level].correct;
       setScore((s) => (ok ? s + 1 : s));
       setStreak((s) => (ok ? s + 1 : 0));
-      (window as unknown as TeslaWindow).__teslaReveal?.();
+      const w = window as unknown as TeslaWindow;
+      w.__teslaReveal?.();
+      w.__teslaSpark?.({ success: ok });
     },
     [selected, level]
   );

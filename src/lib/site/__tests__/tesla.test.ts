@@ -257,3 +257,88 @@ describe('данные уровней', () => {
     }
   });
 });
+
+describe('3-й уровень конструктора (BUILDER_LEVELS[2])', () => {
+  const level = BUILDER_LEVELS[2];
+  const solutions: Part[][] = [
+    ['gear', 'gear', 'belt'],
+    ['gear', 'belt', 'gear'],
+    ['belt', 'gear', 'gear'],
+  ];
+
+  it('содержит корректные номер, цель, ограничение и тексты', () => {
+    expect(level.id).toBe(3);
+    expect(level.id - 1).toBe(2);
+    expect(BUILDER_LEVELS[level.id - 1]).toBe(level);
+    expect(level.goal).toBe('cw');
+    expect(level.gears).toBe(2);
+    expect(level.hint.length).toBeGreaterThan(0);
+    expect(level.explain.length).toBeGreaterThan(0);
+  });
+
+  it('стартовая раскладка не является решением и даёт wrong_direction', () => {
+    expect(INITIAL_BUILDER_PARTS).toEqual(['gear', 'gear', 'gear']);
+    expect(builderOutputDirection(INITIAL_BUILDER_PARTS)).toBe('ccw');
+    expect(countBuilderGears(INITIAL_BUILDER_PARTS)).toBe(3);
+    expect(checkBuilderAnswer(level, INITIAL_BUILDER_PARTS)).toBe('wrong_direction');
+  });
+
+  it('все три комбинации 2 шестерни + 1 ремень возвращают ok', () => {
+    for (const parts of solutions) {
+      expect(builderOutputDirection(parts)).toBe('cw');
+      expect(countBuilderGears(parts)).toBe(2);
+      expect(checkBuilderAnswer(level, parts)).toBe('ok');
+    }
+  });
+
+  it('ровно три решения среди всех комбинаций слотов', () => {
+    const allParts: Part[][] = [];
+    for (let i = 0; i < 2 ** BUILDER_SLOT_COUNT; i++) {
+      allParts.push(
+        Array.from({ length: BUILDER_SLOT_COUNT }, (_, index) =>
+          (i >> index) & 1 ? 'gear' : 'belt'
+        )
+      );
+    }
+
+    const okParts = allParts.filter((parts) => checkBuilderAnswer(level, parts) === 'ok');
+    expect(okParts).toHaveLength(3);
+    expect(okParts.map((parts) => parts.join(','))).toEqual(
+      expect.arrayContaining(solutions.map((parts) => parts.join(',')))
+    );
+  });
+
+  it('неверное направление даёт wrong_direction', () => {
+    const wrongDirectionParts: Part[][] = [
+      ['gear', 'gear', 'gear'],
+      ['gear', 'belt', 'belt'],
+      ['belt', 'gear', 'belt'],
+      ['belt', 'belt', 'gear'],
+    ];
+
+    for (const parts of wrongDirectionParts) {
+      expect(builderOutputDirection(parts)).toBe('ccw');
+      expect(checkBuilderAnswer(level, parts)).toBe('wrong_direction');
+    }
+  });
+
+  it('верное направление без двух шестерён даёт wrong_gear_count', () => {
+    const parts: Part[] = ['belt', 'belt', 'belt'];
+    expect(builderOutputDirection(parts)).toBe('cw');
+    expect(countBuilderGears(parts)).toBe(0);
+    expect(checkBuilderAnswer(level, parts)).toBe('wrong_gear_count');
+  });
+
+  it('в 3D-механизм каждого решения передаётся ровно один ремень', () => {
+    const expectedBelts = [
+      { parts: ['gear', 'gear', 'belt'], belt: { a: 2, b: 3 } },
+      { parts: ['gear', 'belt', 'gear'], belt: { a: 1, b: 2 } },
+      { parts: ['belt', 'gear', 'gear'], belt: { a: 0, b: 1 } },
+    ] as const;
+
+    for (const { parts, belt } of expectedBelts) {
+      const config = buildBuilderMechanism(parts);
+      expect(config.belts).toEqual([belt]);
+    }
+  });
+});

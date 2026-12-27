@@ -18,6 +18,7 @@ type TeslaWindow = {
   __teslaInit?: () => void;
   __teslaSetLevel?: (config: MechanismConfig) => void;
   __teslaReveal?: () => void;
+  __teslaSpark?: (options?: { success?: boolean }) => void;
   __teslaReset?: () => void;
   __teslaDestroy?: () => void;
 };
@@ -111,7 +112,9 @@ export function TeslaBuilder() {
   const run = useCallback(() => {
     const outcome = checkBuilderAnswer(current, parts);
     setResult(outcome);
-    (window as unknown as TeslaWindow).__teslaReveal?.();
+    const w = window as unknown as TeslaWindow;
+    w.__teslaReveal?.();
+    w.__teslaSpark?.({ success: outcome === 'ok' });
 
     if (outcome === 'ok') {
       const nextSolved = solved + 1;

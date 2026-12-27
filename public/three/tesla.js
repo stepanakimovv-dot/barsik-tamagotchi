@@ -1,13 +1,16 @@
 /**
  * «Мастерская Теслы» — 3D-сцена шестерней (Three.js).
- * Рисует механизм по набору шестерней и анимирует «разгадку» (вращение).
+ * Рисует механизм по набору шестерней и анимирует «разгадку» (вращение + разряды).
  *
  * window API:
  *   __teslaInit()               — создать сцену (идемпотентно)
  *   __teslaSetLevel(config)     — config = { gears:[...], belts:[{a,b}] }
  *   __teslaReveal()             — прокрутить шестерни (показать правильное движение)
- *   __teslaReset()              — остановить и вернуть шестерни в ноль
+ *   __teslaSpark(options)       — короткие электрические разряды; options = { success?: boolean }
+ *   __teslaReset()              — остановить и вернуть шестерни в ноль, погасить разряды
  *   __teslaDestroy()            — снять сцену
+ *
+ * При prefers-reduced-motion разряды и вращение отключаются.
  *
  * gear = { id, x, y, radius, teeth, spin, speed, input }
  *   spin:  +1 = по часовой, -1 = против часовой (на экране)
@@ -116,9 +119,53 @@
     var gearSpecs = [];
     var revealing = false;
     var revealTime = 0;
+    var REVEAL_DURATION = 0.9;
+
+    var SPARK_BOLTS = 6;
+    var SPARK_POINTS = 14;
+    var sparksGroup = new THREE.Group();
+    sparksGroup.visible = false;
+    group.add(sparksGroup);
+
+    var sparkMaterial = new THREE.LineBasicMaterial({
+      color: 0xcff6ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    var sparkLines = [];
+    for (var sb = 0; sb < SPARK_BOLTS; sb++) {
+      var sparkPositions = new Float32Array(SPARK_POINTS * 3);
+      var sparkGeometry = new THREE.BufferGeometry();
+      sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+      sparkGeometry.setDrawRange(0, 0);
+      var sparkLine = new THREE.Line(sparkGeometry, sparkMaterial);
+      sparkLine.visible = false;
+      sparkLine.frustumCulled = false;
+      sparksGroup.add(sparkLine);
+      sparkLines.push({
+        line: sparkLine,
+        geometry: sparkGeometry,
+        positions: sparkPositions,
+      });
+    }
+
+    var sparkLight = new THREE.PointLight(0x8fdcff, 0, 14);
+    group.add(sparkLight);
+
+    var sparkActive = false;
+    var sparkElapsed = 0;
+    var sparkDuration = 0.5;
+    var sparkFlickerTimer = 0;
+    var sparkBaseOpacity = 0.9;
+    var sparkLightBase = 1.4;
+    var sparkSuccess = true;
 
     function clear() {
       revealing = false;
+      revealTime = 0;
+      stopSpark();
       gearMeshes.forEach(function (m) {
         group.remove(m);
         m.geometry.dispose();
@@ -277,13 +324,166 @@
       }
     }
 
+    function prefersReducedMotion() {
+      return (
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+    }
+
+    function stopSpark() {
+      sparkActive = false;
+      sparkElapsed = 0;
+      sparksGroup.visible = false;
+      sparkMaterial.opacity = 0;
+      sparkLight.intensity = 0;
+      sparkLines.forEach(function (item) {
+        item.line.visible = false;
+        item.geometry.setDrawRange(0, 0);
+      });
+    }
+
+    function writeSparkLine(item, shape) {
+      var positions = item.positions;
+      var dx = shape.x2 - shape.x1;
+      var dy = shape.y2 - shape.y1;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / len;
+      var ny = dx / len;
+      var steps = Math.max(5, Math.min(SPARK_POINTS, Math.round(len * 2.2) + 3));
+      for (var i = 0; i < steps; i++) {
+        var t = i / (steps - 1);
+        var envelope = Math.sin(Math.PI * t);
+        var zig = i % 2 === 0 ? 1 : -1;
+        var offset =
+          i === 0 || i === steps - 1
+            ? 0
+            : (Math.random() - 0.5) * 1.4 * shape.jitter * (0.35 + 0.65 * envelope) +
+              zig * shape.jitter * 0.28 * envelope * Math.random();
+        var o = i * 3;
+        positions[o] = shape.x1 + dx * t + nx * offset;
+        positions[o + 1] = shape.y1 + dy * t + ny * offset;
+        positions[o + 2] = shape.z;
+      }
+      item.geometry.setDrawRange(0, steps);
+      item.geometry.attributes.position.needsUpdate = true;
+      item.line.visible = true;
+    }
+
+    function buildSparks(success) {
+      var shapes = [];
+      if (!gearSpecs.length) {
+        sparksGroup.visible = false;
+        return;
+      }
+      var i;
+      var g1;
+      var g2;
+
+      function topY(g) {
+        return g.y + g.radius * 1.22 + 0.18;
+      }
+
+      function addCrown(g, angle, length) {
+        var r = g.radius * 1.22;
+        var x = g.x + Math.cos(angle) * r;
+        var y = g.y + Math.sin(angle) * r;
+        shapes.push({
+          x1: x,
+          y1: y,
+          x2: x + Math.cos(angle) * length,
+          y2: y + Math.sin(angle) * length,
+          jitter: 0.09,
+          z: 0.66,
+        });
+      }
+
+      if (!success) {
+        var first = gearSpecs[0];
+        var firstR = first.radius;
+        shapes.push({
+          x1: first.x - firstR * 0.7,
+          y1: first.y + firstR * 0.95,
+          x2: first.x + firstR * 0.7,
+          y2: first.y + firstR * 1.0,
+          jitter: 0.16,
+          z: 0.62,
+        });
+        if (gearSpecs.length > 1) {
+          var next = gearSpecs[1];
+          shapes.push({
+            x1: first.x + firstR * 0.7,
+            y1: first.y + firstR * 1.0,
+            x2: (first.x + next.x) / 2,
+            y2: first.y + firstR * 0.2,
+            jitter: 0.12,
+            z: 0.6,
+          });
+        }
+      } else {
+        for (i = 0; i < gearSpecs.length - 1 && shapes.length < SPARK_BOLTS; i++) {
+          g1 = gearSpecs[i];
+          g2 = gearSpecs[i + 1];
+          shapes.push({
+            x1: g1.x,
+            y1: topY(g1),
+            x2: g2.x,
+            y2: topY(g2),
+            jitter: Math.max(0.16, Math.min(0.32, Math.abs(g2.x - g1.x) * 0.14)),
+            z: 0.62,
+          });
+        }
+        if (shapes.length < SPARK_BOLTS) {
+          addCrown(gearSpecs[0], Math.PI * 0.78, 0.55);
+        }
+        if (shapes.length < SPARK_BOLTS) {
+          addCrown(gearSpecs[gearSpecs.length - 1], Math.PI * 0.22, 0.55);
+        }
+      }
+
+      for (i = 0; i < sparkLines.length; i++) {
+        if (i < shapes.length) {
+          writeSparkLine(sparkLines[i], shapes[i]);
+        } else {
+          sparkLines[i].line.visible = false;
+          sparkLines[i].geometry.setDrawRange(0, 0);
+        }
+      }
+      sparksGroup.visible = shapes.length > 0;
+    }
+
+    function spark(options) {
+      if (prefersReducedMotion() || !gearSpecs.length) return;
+      var success = !options || options.success !== false;
+      sparkSuccess = success;
+      sparkActive = true;
+      sparkElapsed = 0;
+      sparkFlickerTimer = 0;
+      sparkDuration = success ? 0.55 : 0.35;
+      sparkBaseOpacity = success ? 0.95 : 0.55;
+      sparkLightBase = success ? 1.5 : 0.65;
+      sparkMaterial.color.setHex(success ? 0xcff6ff : 0x74c9ff);
+      sparkLight.color.setHex(success ? 0x8fdcff : 0x74c9ff);
+      var mid = gearSpecs[Math.floor(gearSpecs.length / 2)];
+      sparkLight.position.set(mid.x, mid.y + mid.radius * 0.5, 1.6);
+      buildSparks(success);
+      sparkMaterial.opacity = sparkBaseOpacity;
+      sparkLight.intensity = sparkLightBase;
+    }
+
     function reveal() {
+      if (prefersReducedMotion()) {
+        revealing = false;
+        return;
+      }
       revealing = true;
       revealTime = 0;
     }
 
     function reset() {
       revealing = false;
+      revealTime = 0;
+      stopSpark();
       gearMeshes.forEach(function (m) {
         m.rotation.z = 0;
       });
@@ -319,7 +519,23 @@
           // spin: +1 = по часовой (на экране) → rotation.z убывает.
           m.rotation.z -= (s.spin || 1) * (s.speed || 1) * dt * 2.4;
         });
-        if (revealTime > 2.4) revealing = false;
+        if (revealTime > REVEAL_DURATION) revealing = false;
+      }
+
+      if (sparkActive) {
+        sparkElapsed += dt;
+        sparkFlickerTimer += dt;
+        var sparkLeft = 1 - sparkElapsed / sparkDuration;
+        if (sparkLeft <= 0) {
+          stopSpark();
+        } else {
+          if (sparkFlickerTimer >= 0.055) {
+            sparkFlickerTimer = 0;
+            buildSparks(sparkSuccess);
+          }
+          sparkMaterial.opacity = sparkBaseOpacity * sparkLeft * (0.7 + Math.random() * 0.3);
+          sparkLight.intensity = sparkLightBase * sparkLeft * sparkLeft;
+        }
       }
 
       renderer.render(scene, camera);
@@ -328,6 +544,13 @@
     function destroy() {
       cancelAnimationFrame(raf);
       clear();
+      sparkLines.forEach(function (item) {
+        sparksGroup.remove(item.line);
+        item.geometry.dispose();
+      });
+      sparkMaterial.dispose();
+      group.remove(sparksGroup);
+      group.remove(sparkLight);
       window.removeEventListener('resize', onResize);
       if (observer) observer.disconnect();
       if (renderer.domElement.parentNode) {
@@ -337,7 +560,7 @@
       state = null;
     }
 
-    state = { setLevel: setLevel, reveal: reveal, reset: reset, destroy: destroy };
+    state = { setLevel: setLevel, reveal: reveal, spark: spark, reset: reset, destroy: destroy };
     animate();
   }
 
@@ -347,6 +570,9 @@
   };
   window.__teslaReveal = function () {
     if (state) state.reveal();
+  };
+  window.__teslaSpark = function (options) {
+    if (state) state.spark(options);
   };
   window.__teslaReset = function () {
     if (state) state.reset();
