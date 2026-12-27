@@ -2,128 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Script from 'next/script';
+import { PUZZLE_LEVELS, type MechanismConfig } from '@/lib/site/tesla';
 
-type Gear = {
-  id: string;
-  x: number;
-  y: number;
-  radius: number;
-  teeth: number;
-  spin: 1 | -1;
-  speed: number;
-  input?: boolean;
-};
-
-type TeslaLevel = {
-  id: number;
-  title: string;
-  gears: Gear[];
-  belts?: { a: number; b: number }[];
-  question: string;
-  answers: string[];
-  correct: number;
-  hint: string;
-  explain: string;
-};
+const LEVELS = PUZZLE_LEVELS;
 
 type TeslaWindow = {
   __teslaInit?: () => void;
-  __teslaSetLevel?: (config: { gears: Gear[]; belts?: { a: number; b: number }[] }) => void;
+  __teslaSetLevel?: (config: MechanismConfig) => void;
   __teslaReveal?: () => void;
   __teslaReset?: () => void;
   __teslaDestroy?: () => void;
 };
-
-const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
-
-/** Цепочка из count сцепленных шестерёнок (А — вход, крутится по часовой). */
-function chain(count: number): Gear[] {
-  const radius = 1.45;
-  const gears: Gear[] = [];
-  for (let i = 0; i < count; i++) {
-    gears.push({
-      id: LETTERS[i],
-      x: (i - (count - 1) / 2) * (radius * 2 + 0.12),
-      y: 0,
-      radius,
-      teeth: 14,
-      spin: i % 2 === 0 ? 1 : -1,
-      speed: 1,
-      input: i === 0,
-    });
-  }
-  return gears;
-}
-
-const LEVELS: TeslaLevel[] = [
-  {
-    id: 1,
-    title: 'Первая передача',
-    gears: chain(2),
-    question: 'Шестерёнка А крутится по часовой. Куда крутится Б?',
-    answers: ['По часовой', 'Против часовой'],
-    correct: 1,
-    hint: 'Соседние шестерни, сцепленные зубьями, всегда крутятся в разные стороны.',
-    explain: 'Сцепленные шестерни вращаются в противоположные стороны.',
-  },
-  {
-    id: 2,
-    title: 'Три шестерёнки',
-    gears: chain(3),
-    question: 'А крутится по часовой. Куда крутится В?',
-    answers: ['По часовой', 'Против часовой'],
-    correct: 0,
-    hint: 'Направление меняется на каждом сцеплении: А→Б→В — два перехода.',
-    explain: 'Два сцепления возвращают направление: В крутится так же, как А.',
-  },
-  {
-    id: 3,
-    title: 'Длинная цепь',
-    gears: chain(4),
-    question: 'А крутится по часовой. Куда крутится Г?',
-    answers: ['По часовой', 'Против часовой'],
-    correct: 1,
-    hint: 'Нечётное число шестерёнок — последняя крутится наоборот.',
-    explain: 'Три сцепления — нечётное число, поэтому Г крутится против часовой.',
-  },
-  {
-    id: 4,
-    title: 'Ременная передача',
-    gears: [
-      { id: 'А', x: -2.4, y: 0, radius: 1.5, teeth: 0, spin: 1, speed: 1, input: true },
-      { id: 'Б', x: 2.4, y: 0, radius: 1.5, teeth: 0, spin: 1, speed: 1 },
-    ],
-    belts: [{ a: 0, b: 1 }],
-    question: 'А и Б соединены ремнём. А крутится по часовой. Куда крутится Б?',
-    answers: ['По часовой', 'Против часовой'],
-    correct: 0,
-    hint: 'Открытый ремень сохраняет направление (в отличие от зубчатого зацепления).',
-    explain: 'Открытый ремень передаёт вращение в ту же сторону.',
-  },
-  {
-    id: 5,
-    title: 'Передаточное число',
-    gears: [
-      { id: 'А', x: -2.4, y: 0, radius: 2.2, teeth: 20, spin: 1, speed: 1, input: true },
-      { id: 'Б', x: 1.0, y: 0, radius: 1.1, teeth: 10, spin: -1, speed: 2 },
-    ],
-    question: 'Большая А делает один оборот. Сколько оборотов сделает маленькая Б?',
-    answers: ['Один оборот', 'Два оборота', 'Пол-оборота'],
-    correct: 1,
-    hint: 'Меньшая шестерня вращается быстрее — во столько раз, во сколько она меньше.',
-    explain: 'А вдвое больше Б (2:1), поэтому Б делает 2 оборота.',
-  },
-  {
-    id: 6,
-    title: 'Подсчёт',
-    gears: chain(4),
-    question: 'А крутится по часовой. Сколько шестерёнок (кроме А) крутятся против часовой?',
-    answers: ['Одна', 'Две', 'Три'],
-    correct: 1,
-    hint: 'Пройди по цепи: Б (против), В (по), Г (против).',
-    explain: 'Против часовой крутятся Б и Г — две шестерёнки.',
-  },
-];
 
 export function TeslaWorkshop() {
   const [threeReady, setThreeReady] = useState(false);
