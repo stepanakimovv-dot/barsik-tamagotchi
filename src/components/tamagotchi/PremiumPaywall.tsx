@@ -1,13 +1,13 @@
 'use client';
 
-import { useCheckout } from '@/lib/stripe/checkout-client';
-import { PRICES, getPriceDisplay } from '@/lib/stripe/prices';
+import { useCheckout } from '@/lib/payments/checkout-client';
+import { PRICES, getPriceDisplay } from '@/lib/payments/prices';
 
 /**
  * Заглушка для пользователей без премиум-доступа (подзадача 3.4).
  * Рендерится серверной страницей /tamagotchi, когда hasPremiumAccess() === false;
  * сцена и 3D-скрипты при этом не отправляются клиенту вообще.
- * CTA дергает тот же эндпоинт создания Checkout, что и главная страница.
+ * CTA создаёт платёж через /api/payments/checkout (ЮKassa).
  */
 export function PremiumPaywall() {
   const premium = getPriceDisplay(PRICES.cat_premium_month);

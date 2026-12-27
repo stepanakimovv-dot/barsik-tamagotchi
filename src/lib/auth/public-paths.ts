@@ -1,6 +1,6 @@
 /**
  * Маршруты, доступные без авторизации.
- * Всё остальное (включая /gallery, /learn, /api/assets, /api/stripe/checkout)
+ * Всё остальное (включая /gallery, /learn, /api/assets, /api/payments/checkout)
  * требует сессии Supabase.
  *
  * Вынесено из middleware в отдельный модуль, чтобы покрыть правило unit-тестами.
@@ -19,7 +19,7 @@ export const PUBLIC_PATHS = [
   '/register',
   '/success',
   '/cancel',
-  '/api/stripe/webhook',
+  '/api/payments/yookassa/webhook',
   '/api/auth/callback',
   '/free',
   '/thanks',

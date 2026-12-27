@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import type { PriceKey } from '@/lib/stripe/prices';
+import type { PriceKey } from '@/lib/payments/prices';
 
-/** Старт checkout-сессии Stripe — общая для главной и тамагочи. */
+/** Старт оплаты через ЮKassa — общий для тамагочи и кнопок донатов. */
 export function useCheckout(priceKey: PriceKey) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -13,7 +13,7 @@ export function useCheckout(priceKey: PriceKey) {
     setError(null);
 
     try {
-      const response = await fetch('/api/stripe/checkout', {
+      const response = await fetch('/api/payments/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ priceKey }),
@@ -27,7 +27,7 @@ export function useCheckout(priceKey: PriceKey) {
       if (!response.ok || typeof url !== 'string') {
         const message = data && typeof data.error === 'string'
           ? data.error
-          : 'Не удалось создать сессию оплаты';
+          : 'Не удалось создать платёж';
         throw new Error(message);
       }
 

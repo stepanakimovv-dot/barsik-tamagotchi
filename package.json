@@ -2,7 +2,7 @@
   "name": "cat-program-sity",
   "version": "0.1.0",
   "private": true,
-  "description": "Милашки-котики: галерея + 3D-тамагочи, интеграция Stripe и Supabase",
+  "description": "Милашки-котики: галерея + 3D-тамагочи, оплата через ЮKassa и Supabase",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,13 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@stripe/stripe-js": "^10.5.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "next": "14.2.35",
     "react": "^18",
-    "react-dom": "^18",
-    "stripe": "^23.4.0"
+    "react-dom": "^18"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
